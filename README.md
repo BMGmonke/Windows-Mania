@@ -11,7 +11,7 @@ Created and maintained by **DesktopDash**.
 This project is not affiliated with or endorsed by SEGA. Retail game data is not
 included in application downloads.
 
-![Sonic standing on a desktop window](assets/hero.png)
+![Sonic Windows Mania gameplay thumbnail](assets/launch-thumbnail.png)
 
 [Watch the gameplay showcase on YouTube](https://youtu.be/lHt4wFXbRSA)
 
@@ -35,7 +35,7 @@ When a release is available:
 2. Open this repository's **Releases** section and download its attached Windows
    application ZIP. GitHub's automatic “Source code” archives are for development.
 3. Extract the entire ZIP into a new folder. Do not run the EXE from inside the ZIP.
-4. Launch **DesktopMania.exe** or **Start Sonic Windows Mania.cmd**. Keep
+4. Launch **DesktopMania.exe** or **Start Windows Mania.cmd**. Keep
    **Game.dll** and the other supplied files beside the EXE.
 5. The launcher searches Steam libraries for your local **Data.rsdk**.
 6. At the title screen, press **Enter**, **Space** or controller **Start**, or
@@ -70,6 +70,10 @@ background, item-spawning and building options.
 
 The captures below show the application running on a real Windows desktop.
 Visible folders, Steam and other application windows are part of that demonstration.
+
+### Sonic on a tab with Mania stats
+
+![Sonic on a tab with Mania stats](assets/screenshots/sonic-tab-stats.png)
 
 ### Sonic and Tails on desktop tabs
 

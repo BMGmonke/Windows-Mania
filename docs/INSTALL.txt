@@ -12,7 +12,7 @@ INSTALL
 
 Download the application ZIP attached to the project's GitHub release when it
 becomes available. Extract all files into a new folder, then launch
-DesktopMania.exe or Start Sonic Windows Mania.cmd. Game.dll is required beside the EXE.
+DesktopMania.exe or Start Windows Mania.cmd. Game.dll is required beside the EXE.
 No separate Python or compiler installation is needed to use the prebuilt app.
 
 STEAM DETECTION

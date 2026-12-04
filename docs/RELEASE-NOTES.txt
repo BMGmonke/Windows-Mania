@@ -10,7 +10,7 @@ Animated backgrounds, scrolling and music use data from your own Sonic Mania
 installation. Right-click a character or Mania stats to configure the game.
 
 Extract the complete application ZIP into a new folder. Start DesktopMania.exe
-or Start Sonic Windows Mania.cmd. The launcher searches local Steam libraries
+or Start Windows Mania.cmd. The launcher searches local Steam libraries
 for Data.rsdk. See INSTALL.txt if automatic detection cannot find your game.
 
 A legitimate local Sonic Mania installation and 64-bit Windows are required.
