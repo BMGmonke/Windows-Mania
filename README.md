@@ -56,6 +56,9 @@ preference migration and resetting settings. Do not upload or share Data.rsdk.
 | Space | Jump |
 | Down + Space | Spin dash |
 | V | Transform when Super forms are enabled and the character is eligible |
+| X | Enter or leave item debug mode |
+| E | Enter or leave the level builder |
+| R | Reset the main character |
 | Right-click a character or stats | Open settings |
 | Mouse drag | Pick up characters and supported placed objects |
 | Middle-click an item, terrain piece or boss | Remove it |
@@ -65,6 +68,37 @@ preference migration and resetting settings. Do not upload or share Data.rsdk.
 Controller and co-op options are available in the right-click menu. Controlled
 characters have separate Mania stats. The menu also provides pause, sound,
 background, item-spawning and building options.
+
+Click a character or placed item to focus the game before using keyboard controls.
+
+### Item debug mode
+
+Press **X** to enter or leave debug mode. Use the **arrow keys** to move the
+placement preview, **A** for the next item, **D** for the previous item, and
+**S** to cycle its variants. Press **Space** or **Z** to place the selected item.
+Hold A, S or D for a second to cycle faster. Items can also be selected through
+the right-click menu's **Spawn at mouse (Mania debug objects)** submenu.
+
+### Level builder
+
+Press **E** to enter or leave the level builder.
+
+| Input | Builder action |
+| --- | --- |
+| Arrow keys | Move the placement preview |
+| L / P | Next / previous act |
+| A | Cycle terrain categories |
+| S / D | Next / previous piece |
+| Space or Z | Place the selected piece |
+| Backspace | Erase terrain at the preview |
+| U | Undo the last terrain edit |
+| Mouse drag | Reposition placed terrain |
+| Middle-click | Delete a placed terrain piece or object |
+
+Use **Level building > Level builder** in the right-click menu to save, load or
+clear layouts and toggle ramp snapping to windows. **Simple level builder**
+provides ready-made terrain, ramps and loops. Layout saves contain builder
+terrain; ordinary debug-spawned items are not included.
 
 ## Screenshots
 
@@ -129,3 +163,4 @@ Infinity HUD icon: [Icons8](https://icons8.com).
 
 See [credits](docs/CREDITS.txt) and [license information](LICENSES.md).
 The bundled licenses are not replaced by a blanket project-wide license.
+
