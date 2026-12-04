@@ -1,0 +1,23 @@
+# Retail game data and machine-specific settings
+Data.rsdk
+**/Data.rsdk
+Settings.ini
+DesktopSettings.ini
+# Build products and diagnostics
+Source/build/
+build/
+*.exe
+*.dll
+*.obj
+*.res
+*.pdb
+*.log
+*.dmp
+*.zip
+*.mov
+*.mp4
+# Local editor and OS files
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store
