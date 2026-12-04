@@ -27,9 +27,9 @@ included in application downloads.
 
 ## Download and install
 
-**Version 1.0 is prepared privately for release.**
+**[Download Version 1.0 for Windows](https://github.com/DesktopDash/Windows-Mania/releases/download/v1.0/WindowsMania-1.0-win64.zip)** · [Release notes and checksum](https://github.com/DesktopDash/Windows-Mania/releases/tag/v1.0)
 
-When a release is available:
+To get started:
 
 1. Install Sonic Mania locally through Steam on a **64-bit Windows** computer.
 2. Open this repository's **Releases** section and download its attached Windows
