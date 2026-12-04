@@ -1,7 +1,7 @@
 # Build Sonic Windows Mania
 
-The source package contains the desktop adapters and patches used by the private
-1.0.0-rc.3 candidate. Retail Sonic Mania data is required separately to run it.
+The source package contains the desktop adapters and patches used by version
+1.0. Retail Sonic Mania data is required separately to run it.
 
 ## Tools
 
@@ -24,7 +24,8 @@ Replace the example Zig path with your installed compiler. The script clones
 It applies the game and engine patches, copies the desktop adapters and builds
 `Source/build/artifacts/DesktopMania.exe` and `Game.dll`.
 
-The script uses optimized compilation and builds with `RETRO_DISABLE_PLUS=1`.
+The script uses optimized compilation, omits linker debug records, maps diagnostic
+source paths to neutral paths and builds with `RETRO_DISABLE_PLUS=1`.
 Keep the upstream license's default-DLC restriction intact when redistributing
 builds. The creator-supplied icon and release version resource are included.
 

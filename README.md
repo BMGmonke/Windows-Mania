@@ -13,6 +13,8 @@ included in application downloads.
 
 ![Sonic standing on a desktop window](assets/hero.png)
 
+[Watch the gameplay showcase on YouTube](https://youtu.be/lHt4wFXbRSA)
+
 ## What you can do
 
 - Play as Sonic, Tails, Knuckles, Mighty or Ray.
@@ -25,8 +27,7 @@ included in application downloads.
 
 ## Download and install
 
-**Version 1.0 is being prepared for release.** The gameplay showcase will be linked
-here for the public release.
+**Version 1.0 is prepared privately for release.**
 
 When a release is available:
 
@@ -119,6 +120,8 @@ The project uses the
 [Sonic Mania decompilation](https://github.com/RSDKModding/Sonic-Mania-Decompilation)
 and its RSDKv5 dependency. Original game and engine work, decompilation work and
 third-party libraries retain their authors' credits and license terms.
+
+Infinity HUD icon: [Icons8](https://icons8.com).
 
 See [credits](docs/CREDITS.txt) and [license information](LICENSES.md).
 The bundled licenses are not replaced by a blanket project-wide license.

@@ -6,6 +6,8 @@ does not apply one new license to all game, engine, artwork and library content.
 - [Sonic Mania decompilation license](Source/Mania-LICENSE.md).
 - [RSDKv5 engine decompilation license](Source/Engine-LICENSE.md).
 - Library notices in [Source/ThirdParty](Source/ThirdParty).
+- Infinity HUD icon: [Icons8](https://icons8.com), with
+  [attribution information](https://icons8.com/license).
 
 Keep the relevant license texts and attribution with redistributed source and
 application packages. The bundled decompilation licenses restrict commercial

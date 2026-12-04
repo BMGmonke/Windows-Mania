@@ -28,14 +28,25 @@ static int windowEdgesFixture(void){
  surfaceCount=0;standingWindow=NULL;supportY=-1;memset(supportWindows,0,sizeof(supportWindows));
  windowCollision=savedCollision;wrapScreen=savedWrap;removeOpponent();setBuddy(0);resetPlayer();return 1;
 }
+static BOOL CALLBACK findEdgeFixture(HWND h,LPARAM context){
+ PROCESS_INFORMATION*p=(PROCESS_INFORMATION*)context;DWORD pid=0;GetWindowThreadProcessId(h,&pid);
+ if(pid==p->dwProcessId&&IsWindowVisible(h)){p->hThread=(HANDLE)h;return FALSE;}return TRUE;
+}
 static int realWindowEdgesFixture(void){
  removeBosses();removeOpponent();setBuddy(0);resetPlayer();
  int savedCollision=windowCollision,savedReal=testRealWindows,savedWrap=wrapScreen;
  Entity*savedEntity=SceneInfo->entity;uint16 savedSlot=SceneInfo->entitySlot;
- windowCollision=1;testRealWindows=1;wrapScreen=0;int cases=0,walkedOff=0;
- POINT at={mainMonitor.left+200,mainMonitor.top+300};
+ windowCollision=1;testRealWindows=1;wrapScreen=0;int cases=0,walkedOff=0,landings=0,ordinary=0;
+ POINT at={originX+200,originY+300};
  for(int dummy=0;dummy<2;dummy++){
-  HWND h=dummy?spawnDummyTab(at):CreateWindowExA(WS_EX_TOOLWINDOW,"STATIC","Sonic Windows Mania window fixture",WS_OVERLAPPEDWINDOW,at.x,at.y,400,160,NULL,NULL,GetModuleHandle(NULL),NULL);
+  PROCESS_INFORMATION child={0};HWND h=NULL;
+  if(dummy)h=spawnDummyTab(at);
+  else{const char*exe=getenv("DESKTOP_MANIA_WINDOW_FIXTURE");STARTUPINFOA startup={sizeof(startup)};
+   if(exe&&CreateProcessA(exe,NULL,NULL,NULL,FALSE,0,NULL,NULL,&startup,&child)){
+    CloseHandle(child.hThread);child.hThread=NULL;WaitForInputIdle(child.hProcess,5000);
+    for(int t=0;t<50&&!h;t++){EnumWindows(findEdgeFixture,(LPARAM)&child);h=(HWND)child.hThread;if(!h)Sleep(20);}
+   }
+  }
   if(!h)continue;
   SetWindowTextA(h,"Sonic Windows Mania window fixture");SetWindowPos(h,HWND_TOPMOST,at.x,at.y,400,160,SWP_NOACTIVATE|SWP_SHOWWINDOW);
   for(int direction=-1;direction<=1;direction+=2){
@@ -46,15 +57,16 @@ static int realWindowEdgesFixture(void){
    RECT r;GetWindowRect(h,&r);Hitbox*box=Player_GetHitbox(p);
    standingWindow=h;standingRect=r;supportY=wy(r.top);supportLeft=wx(r.left);supportRight=wx(r.right);
    p->position=(Vector2){fixed(wx((r.left+r.right)/2)),fixed(wy(r.top)-box->bottom)};
-   int falling=0;for(int t=0;t<48;t++){
+   int falling=0,landed=0;for(int t=0;t<48;t++){
     surfaceCount=0;EnumWindows(enumWindows,0);SceneInfo->entity=(Entity*)p;SceneInfo->entitySlot=0;Player_Update();falling|=!p->onGround;
+    if(t<3&&surfaceCount>0&&p->onGround&&standingWindow==h)landed=1;
    }
    box=Player_GetHitbox(p);int beyond=direction>0?(p->position.x>>16)+box->left>=wx(r.right):(p->position.x>>16)+box->right<=wx(r.left);
-   walkedOff+=falling&&beyond&&p->position.y>fixed(wy(r.top)-box->bottom);cases++;
+   walkedOff+=landed&&falling&&beyond&&p->position.y>fixed(wy(r.top)-box->bottom);landings+=landed;cases++;if(!dummy)ordinary++;
   }
-  if(dummy)PostMessageA(h,WM_CLOSE,0,0);else DestroyWindow(h);
+  PostMessageA(h,WM_CLOSE,0,0);if(child.hProcess){if(WaitForSingleObject(child.hProcess,2000)==WAIT_TIMEOUT)TerminateProcess(child.hProcess,0);CloseHandle(child.hProcess);}
  }
  SceneInfo->entity=savedEntity;SceneInfo->entitySlot=savedSlot;
  windowCollision=savedCollision;testRealWindows=savedReal;wrapScreen=savedWrap;standingWindow=NULL;supportY=-1;surfaceCount=0;
- char line[160];snprintf(line,sizeof(line),"REALWINDOWEDGES cases=%d ordinaryAndDummy=1 nativePlayerUpdates=192 walkedOff=%d",cases,walkedOff);logLine(line);resetPlayer();return 1;
+ char line[180];snprintf(line,sizeof(line),"REALWINDOWEDGES cases=%d ordinaryAndDummy=%d nativePlayerUpdates=%d confirmedLandings=%d walkedOff=%d",cases,ordinary==2,cases*48,landings,walkedOff);logLine(line);resetPlayer();return 1;
 }

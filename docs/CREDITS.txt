@@ -37,6 +37,7 @@ Project maintainer: DesktopDash.
 Release artwork and gameplay recordings: DesktopDash.
 No AI-generated release artwork is requested or planned.
 
-This draft records notices found in the current package. Complete the final
-asset-provenance and attribution review before uploading the release candidate,
-including the separately bundled infinity UI image.
+Infinity HUD icon: Icons8 - https://icons8.com
+License and attribution information: https://icons8.com/license
+The original supplied icon pixels are retained. This credit also appears in
+the application's Information section.

@@ -1,7 +1,6 @@
 # Known issues and testing status
 
-The current candidate is **1.0.0-rc.3**, prepared privately for feedback and testing.
-It is not the final public 1.0 release.
+Version **1.0** is being prepared privately for release.
 
 ## Testing still needed
 

@@ -1,3 +1,9 @@
+// Native scenery adds scrollSpeed after this frame's phase normalization.
+// Permit that single pending step; the next frame normalizes it again.
+static int backgroundTestPhaseInvalid(EntityParallaxSprite*e){
+ if(e->loopPoint.x<=0)return 0;int64_t step=e->scrollSpeed.x;if(step<0)step=-step;
+ return (int64_t)e->scrollPos.x < -step || (int64_t)e->scrollPos.x >= (int64_t)e->loopPoint.x+step;
+}
 static const int backgroundActs[]={0,1,2,3,4,5,6,7,8,9,10,11,13,14,15,16,17,19,20,21,22,24,25,26,27};
 #define BACKGROUND_COUNT ((int)(sizeof(backgroundActs)/sizeof(backgroundActs[0])))
 static int backgroundScrollMode,backgroundTestLaunchFailures;
@@ -89,8 +95,8 @@ static void backgroundChildTick(void){
             }}
         }
         SceneInfo->entity=saved;SceneInfo->entitySlot=savedSlot;
-        int particles=0,invalid=0;if(ParallaxSprite){foreach_all(ParallaxSprite,e){if(e->attribute==PARALLAXSPRITE_ATTR_PARTICLE){particles++;if(e->alpha<=0||e->alpha>256)invalid++;}if(e->loopPoint.x>0&&(e->scrollPos.x<0||e->scrollPos.x>=e->loopPoint.x))invalid++;}}
-        FILE*f=fopen("background-soak.log","w");if(f){fprintf(f,"SOAK ticks=%d simulatedSeconds=%d particles=%d invalid=%d scene=%s\n",count,count/60,particles,invalid,OOZSetup?"Oil Ocean":"Metallic Madness");fclose(f);}
+        int particles=0,invalid=0,pendingWrap=0;if(ParallaxSprite){foreach_all(ParallaxSprite,e){if(e->attribute==PARALLAXSPRITE_ATTR_PARTICLE){particles++;if(e->alpha<=0||e->alpha>256)invalid++;}if(backgroundTestPhaseInvalid(e))invalid++;else if(e->loopPoint.x>0&&(e->scrollPos.x<0||e->scrollPos.x>=e->loopPoint.x))pendingWrap++;}}
+        FILE*f=fopen("background-soak.log","w");if(f){fprintf(f,"SOAK ticks=%d simulatedSeconds=%d particles=%d invalid=%d pendingWrap=%d scene=%s\n",count,count/60,particles,invalid,pendingWrap,OOZSetup?"Oil Ocean":"Metallic Madness");if(ParallaxSprite){foreach_all(ParallaxSprite,e){if((e->attribute==PARALLAXSPRITE_ATTR_PARTICLE&&(e->alpha<=0||e->alpha>256))||backgroundTestPhaseInvalid(e))fprintf(f,"SOAKDETAIL slot=%d attribute=%d alpha=%d phase=%d period=%d active=%d\n",RSDK.GetEntitySlot(e),e->attribute,e->alpha,e->scrollPos.x,e->loopPoint.x,e->active);}}fclose(f);}
     }
 
 }
