@@ -1,0 +1,42 @@
+SONIC WINDOWS MANIA CREDITS AND DISTRIBUTION NOTES
+
+Sonic Windows Mania is an unofficial fan project. Sonic Mania and its characters,
+retail artwork, music and sound effects belong to their respective owners.
+This project is not affiliated with or endorsed by SEGA.
+
+Game data is loaded from the user's own Sonic Mania installation. Data.rsdk
+and extracted retail game assets must not be included in project downloads.
+
+UPSTREAM PROJECTS
+
+Sonic Mania decompilation:
+https://github.com/RSDKModding/Sonic-Mania-Decompilation
+
+RSDKv5 engine decompilation:
+See the pinned dependency and its original credits in the packaged source.
+Engine license credits Evening Star as original RSDK authors, and
+Rubberduckycooly and chuliRMG as decompilation authors. Retain upstream notices
+and contributor credits rather than replacing them with the project alias.
+
+The current package includes Mania-LICENSE.md, Engine-LICENSE.md and third-party
+notices for iniparser, miniz, stb and tinyxml2. Preserve these with redistributed
+source and include applicable notices in the binary package.
+
+The bundled decompilation licenses restrict commercial use, require attribution
+and restrict redistribution of retail assets. The engine license also requires
+prebuilt executables to disable DLC by default. Do not replace these licenses
+with a blanket project-wide permissive license.
+
+INSPIRATION
+
+The original Sonic WindowsZone desktop toy inspired the desktop-play concept.
+
+PROJECT CREDITS
+
+Project maintainer: DesktopDash.
+Release artwork and gameplay recordings: DesktopDash.
+No AI-generated release artwork is requested or planned.
+
+This draft records notices found in the current package. Complete the final
+asset-provenance and attribution review before uploading the release candidate,
+including the separately bundled infinity UI image.

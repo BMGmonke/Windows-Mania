@@ -1,0 +1,640 @@
+diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
+index ff84a0b..1fb98b2 100644
+--- a/RSDKv5/RSDK/Audio/Audio.cpp
++++ b/RSDKv5/RSDK/Audio/Audio.cpp
+@@ -28,7 +28,9 @@ int32 streamLoopPoint  = 0;
+ 
+ float linearInterpolationLookup[LINEAR_INTERPOLATION_LOOKUP_LENGTH];
+ 
+-#if RETRO_AUDIODEVICE_XAUDIO
++#if defined(RSDK_USE_DESKTOP)
++#include "DesktopAudioDevice.cpp"
++#elif RETRO_AUDIODEVICE_XAUDIO
+ #include "XAudio/XAudioDevice.cpp"
+ #elif RETRO_AUDIODEVICE_SDL2
+ #include "SDL2/SDL2AudioDevice.cpp"
+@@ -78,6 +80,9 @@ void AudioDeviceBase::ProcessAudioMixing(void *stream, int32 length)
+ 
+                 float panL = volL * engine.soundFXVolume;
+                 float panR = volR * engine.soundFXVolume;
++#if RSDK_USE_DESKTOP
++                panL *= desktopEffectsEnabled?0.5f:0.0f; panR *= desktopEffectsEnabled?0.5f:0.0f;
++#endif
+ 
+                 uint32 speedPercent       = 0;
+                 SAMPLE_FORMAT *curStreamF = streamF;
+@@ -211,6 +216,9 @@ void RSDK::UpdateStreamBuffer(ChannelInfo *channel)
+ 
+ void RSDK::LoadStream(ChannelInfo *channel)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (channel->state != CHANNEL_LOADING_STREAM)
+         return;
+ 
+@@ -247,6 +255,9 @@ void RSDK::LoadStream(ChannelInfo *channel)
+ 
+ int32 RSDK::PlayStream(const char *filename, uint32 slot, uint32 startPos, uint32 loopPoint, bool32 loadASync)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (!engine.streamsEnabled)
+         return -1;
+ 
+@@ -304,6 +315,9 @@ int32 RSDK::PlayStream(const char *filename, uint32 slot, uint32 startPos, uint3
+ 
+ void RSDK::LoadSfxToSlot(char *filename, uint8 slot, uint8 plays, uint8 scope)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     FileInfo info;
+     InitFileInfo(&info);
+ 
+@@ -376,6 +390,12 @@ void RSDK::LoadSfxToSlot(char *filename, uint8 slot, uint8 plays, uint8 scope)
+                     length /= 2;
+ 
+                 AllocateStorage((void **)&sfxList[slot].buffer, sizeof(float) * length, DATASET_SFX, false);
++                if (!sfxList[slot].buffer) {
++                    sfxList[slot].scope = SCOPE_NONE;
++                    sfxList[slot].length = 0;
++                    CloseFile(&info);
++                    return;
++                }
+                 sfxList[slot].length = length;
+ 
+                 // Convert the sample data to F32 format
+@@ -425,6 +445,9 @@ void RSDK::LoadSfxToSlot(char *filename, uint8 slot, uint8 plays, uint8 scope)
+ 
+ void RSDK::LoadSfx(char *filename, uint8 plays, uint8 scope)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     // Find an empty sound slot.
+     uint16 id = -1;
+     for (uint32 i = 0; i < SFX_COUNT; ++i) {
+@@ -440,6 +463,9 @@ void RSDK::LoadSfx(char *filename, uint8 plays, uint8 scope)
+ 
+ int32 RSDK::PlaySfx(uint16 sfx, uint32 loopPoint, uint32 priority)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (sfx >= SFX_COUNT || !sfxList[sfx].scope)
+         return -1;
+ 
+@@ -508,6 +534,9 @@ int32 RSDK::PlaySfx(uint16 sfx, uint32 loopPoint, uint32 priority)
+ 
+ void RSDK::SetChannelAttributes(uint8 channel, float volume, float panning, float speed)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (channel < CHANNEL_COUNT) {
+         volume                   = fminf(4.0f, volume);
+         volume                   = fmaxf(0.0f, volume);
+@@ -526,6 +555,9 @@ void RSDK::SetChannelAttributes(uint8 channel, float volume, float panning, floa
+ 
+ uint32 RSDK::GetChannelPos(uint32 channel)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (channel >= CHANNEL_COUNT)
+         return 0;
+ 
+@@ -553,6 +585,9 @@ double RSDK::GetVideoStreamPos()
+ 
+ void RSDK::ClearStageSfx()
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     LockAudioDevice();
+ 
+     for (int32 c = 0; c < CHANNEL_COUNT; ++c) {
+@@ -576,6 +611,9 @@ void RSDK::ClearStageSfx()
+ #if RETRO_USE_MOD_LOADER
+ void RSDK::ClearGlobalSfx()
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     LockAudioDevice();
+ 
+     for (int32 c = 0; c < CHANNEL_COUNT; ++c) {
+diff --git a/RSDKv5/RSDK/Audio/Audio.hpp b/RSDKv5/RSDK/Audio/Audio.hpp
+index d0df86b..aa92026 100644
+--- a/RSDKv5/RSDK/Audio/Audio.hpp
++++ b/RSDKv5/RSDK/Audio/Audio.hpp
+@@ -70,7 +70,9 @@ void LoadSfx(char *filePath, uint8 plays, uint8 scope);
+ 
+ } // namespace RSDK
+ 
+-#if RETRO_AUDIODEVICE_XAUDIO
++#if defined(RSDK_USE_DESKTOP)
++#include "DesktopAudioDevice.hpp"
++#elif RETRO_AUDIODEVICE_XAUDIO
+ #include "XAudio/XAudioDevice.hpp"
+ #elif RETRO_AUDIODEVICE_PORT
+ #include "PortAudio/PortAudioDevice.hpp"
+@@ -142,6 +144,9 @@ void SetChannelAttributes(uint8 channel, float volume, float panning, float spee
+ 
+ inline void StopChannel(uint32 channel)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (channel < CHANNEL_COUNT) {
+         if (channels[channel].state != CHANNEL_LOADING_STREAM)
+             channels[channel].state = CHANNEL_IDLE;
+@@ -150,6 +155,9 @@ inline void StopChannel(uint32 channel)
+ 
+ inline void PauseChannel(uint32 channel)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (channel < CHANNEL_COUNT) {
+         if (channels[channel].state != CHANNEL_LOADING_STREAM)
+             channels[channel].state |= CHANNEL_PAUSED;
+@@ -158,6 +166,9 @@ inline void PauseChannel(uint32 channel)
+ 
+ inline void ResumeChannel(uint32 channel)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (channel < CHANNEL_COUNT) {
+         if (channels[channel].state != CHANNEL_LOADING_STREAM)
+             channels[channel].state &= ~CHANNEL_PAUSED;
+@@ -176,6 +187,9 @@ inline void ResumeSound()
+ 
+ inline bool32 SfxPlaying(uint16 sfx)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     for (int32 c = 0; c < CHANNEL_COUNT; ++c) {
+         if (channels[c].state == CHANNEL_SFX && channels[c].soundID == sfx)
+             return true;
+@@ -185,6 +199,9 @@ inline bool32 SfxPlaying(uint16 sfx)
+ 
+ inline bool32 ChannelActive(uint32 channel)
+ {
++#if defined(RSDK_USE_DESKTOP)
++    DesktopAudioScope desktopAudioScope;
++#endif
+     if (channel >= CHANNEL_COUNT)
+         return false;
+     else
+diff --git a/RSDKv5/RSDK/Core/RetroEngine.cpp b/RSDKv5/RSDK/Core/RetroEngine.cpp
+index 688b10b..c867665 100644
+--- a/RSDKv5/RSDK/Core/RetroEngine.cpp
++++ b/RSDKv5/RSDK/Core/RetroEngine.cpp
+@@ -1,6 +1,10 @@
+ #include "RSDK/Core/RetroEngine.hpp"
++#ifdef RSDK_USE_DESKTOP
++extern "C" void Desktop_StartupError(const char *);
++#endif
+ 
+ using namespace RSDK;
++extern "C" bool Desktop_IsPaused();
+ 
+ #if RETRO_REV0U
+ #include "Legacy/RetroEngineLegacy.cpp"
+@@ -342,8 +346,12 @@ int32 RSDK::RunRetroEngine(int32 argc, char *argv[])
+     return 0;
+ }
+ 
++extern "C" void Desktop_LogicBusy(int);
+ void RSDK::ProcessEngine()
+ {
++    struct DesktopLogicScope{DesktopLogicScope(){Desktop_LogicBusy(1);}~DesktopLogicScope(){Desktop_LogicBusy(0);}}desktopLogicScope;
++    // Keep processing shell messages while retaining the last rendered frame.
++    if (Desktop_IsPaused()) return;
+     switch (sceneInfo.state) {
+         default: break;
+ 
+@@ -1318,6 +1326,9 @@ void RSDK::InitGameLink()
+             }
+             else {
+                 PrintLog(PRINT_ERROR, "ERROR: Failed to open game logic file -> %s", Link::GetError());
++#ifdef RSDK_USE_DESKTOP
++                Desktop_StartupError("Windows could not load Game.dll. Extract the entire ZIP to a folder and keep Game.dll beside DesktopMania.exe. Check your security software's alerts if the DLL was blocked. See log.txt and startup-log.txt for details.");
++#endif
+             }
+ 
+             if (!linked)
+diff --git a/RSDKv5/RSDK/Core/RetroEngine.hpp b/RSDKv5/RSDK/Core/RetroEngine.hpp
+index 6d6c352..43400b5 100644
+--- a/RSDKv5/RSDK/Core/RetroEngine.hpp
++++ b/RSDKv5/RSDK/Core/RetroEngine.hpp
+@@ -259,7 +259,9 @@ enum GameRegions {
+ 
+ #if RETRO_PLATFORM == RETRO_WIN
+ 
+-#ifdef RSDK_USE_SDL2
++#ifdef RSDK_USE_DESKTOP
++// Mania renders into its software framebuffer; the game DLL presents a native layered window.
++#elif defined(RSDK_USE_SDL2)
+ #undef RETRO_RENDERDEVICE_SDL2
+ #define RETRO_RENDERDEVICE_SDL2 (1)
+ 
+@@ -306,7 +308,7 @@ enum GameRegions {
+ #error One of RSDK_USE_DX9, RSDK_USE_DX11, RSDK_USE_SDL2, or RSDK_USE_OGL must be defined.
+ #endif
+ 
+-#if !RETRO_AUDIODEVICE_MINI
++#if !RETRO_AUDIODEVICE_MINI && !defined(RSDK_USE_DESKTOP)
+ #if !RSDK_USE_SDL2
+ #undef RETRO_AUDIODEVICE_XAUDIO
+ #define RETRO_AUDIODEVICE_XAUDIO (1)
+@@ -539,7 +541,9 @@ extern "C" {
+ #endif
+ #endif
+ 
++#ifndef RSDK_USE_DESKTOP
+ #include <theora/theoradec.h>
++#endif
+ 
+ // ============================
+ // ENGINE INCLUDES
+diff --git a/RSDKv5/RSDK/Graphics/Animation.cpp b/RSDKv5/RSDK/Graphics/Animation.cpp
+index e644447..d098d4c 100644
+--- a/RSDKv5/RSDK/Graphics/Animation.cpp
++++ b/RSDKv5/RSDK/Graphics/Animation.cpp
+@@ -7,6 +7,7 @@ using namespace RSDK;
+ #endif
+ 
+ SpriteAnimation RSDK::spriteAnimationList[SPRFILE_COUNT];
++static bool desktopAnimationFailNext;
+ 
+ uint16 RSDK::LoadSpriteAnimation(const char *filePath, uint8 scope)
+ {
+@@ -51,22 +52,28 @@ uint16 RSDK::LoadSpriteAnimation(const char *filePath, uint8 scope)
+         spr->scope           = scope;
+         memcpy(spr->hash, hash, 4 * sizeof(uint32));
+ 
++        auto failed=[&]()->uint16{CloseFile(&info);if(spr->frames)RemoveStorageEntry((void**)&spr->frames);if(spr->animations)RemoveStorageEntry((void**)&spr->animations);memset(spr,0,sizeof(*spr));return (uint16)-1;};
+         uint32 frameCount = ReadInt32(&info, false);
+-        AllocateStorage((void **)&spr->frames, frameCount * sizeof(SpriteFrame), DATASET_STG, false);
++        if(frameCount>UINT32_MAX/sizeof(SpriteFrame))return failed();
++        if(!desktopAnimationFailNext)AllocateStorage((void **)&spr->frames, frameCount * sizeof(SpriteFrame), DATASET_STG, false);else{spr->frames=nullptr;desktopAnimationFailNext=false;}
++        if(!spr->frames)return failed();
+ 
+         uint8 sheetCount = ReadInt8(&info);
++        if(sheetCount>sizeof(sheetIDs))return failed();
+         for (int32 s = 0; s < sheetCount; ++s) {
+             ReadString(&info, fullFilePath);
+             sheetIDs[s] = LoadSpriteSheet(fullFilePath, scope);
+         }
+ 
+         uint8 hitboxCount = ReadInt8(&info);
++        if(hitboxCount>8)return failed();
+         for (int32 h = 0; h < hitboxCount; ++h) {
+             ReadString(&info, nameBuffer[h]);
+         }
+ 
+         spr->animCount = ReadInt16(&info);
+         AllocateStorage((void **)&spr->animations, spr->animCount * sizeof(SpriteAnimationEntry), DATASET_STG, false);
++        if(!spr->animations)return failed();
+ 
+         int32 frameID = 0;
+         for (int32 a = 0; a < spr->animCount; ++a) {
+@@ -81,9 +88,11 @@ uint16 RSDK::LoadSpriteAnimation(const char *filePath, uint8 scope)
+             animation->rotationStyle   = ReadInt8(&info);
+ 
+             for (int32 f = 0; f < animation->frameCount; ++f) {
++                if(frameID>=frameCount)return failed();
+                 SpriteFrame *frame = &spr->frames[frameID++];
+ 
+-                frame->sheetID     = sheetIDs[ReadInt8(&info)];
++                uint8 sheetIndex=ReadInt8(&info);if(sheetIndex>=sheetCount)return failed();
++                frame->sheetID     = sheetIDs[sheetIndex];
+                 frame->duration    = ReadInt16(&info);
+                 frame->unicodeChar = ReadInt16(&info);
+                 frame->sprX        = ReadInt16(&info);
+@@ -229,3 +238,7 @@ void RSDK::SetSpriteString(uint16 aniFrames, uint16 animID, String *string)
+         }
+     }
+ }
++
++#if RSDK_USE_DESKTOP
++extern "C" __declspec(dllexport) int Desktop_TestAnimationAllocationFailure(){if(!getenv("DESKTOP_MANIA_TEST"))return 0;desktopAnimationFailNext=true;uint16 failed=LoadSpriteAnimation("Players/KnuxCutsceneAIZ.bin",SCOPE_STAGE);desktopAnimationFailNext=false;uint16 retry=LoadSpriteAnimation("Players/KnuxCutsceneAIZ.bin",SCOPE_STAGE);return (failed==(uint16)-1?1:0)|(retry<SPRFILE_COUNT&&spriteAnimationList[retry].frames?2:0);}
++#endif
+diff --git a/RSDKv5/RSDK/Graphics/Drawing.cpp b/RSDKv5/RSDK/Graphics/Drawing.cpp
+index 4a1d932..5d91cca 100644
+--- a/RSDKv5/RSDK/Graphics/Drawing.cpp
++++ b/RSDKv5/RSDK/Graphics/Drawing.cpp
+@@ -129,7 +129,9 @@ const RenderVertex rsdkVertexBuffer[24] =
+ #endif
+ // clang-format on
+ 
+-#if RETRO_RENDERDEVICE_DIRECTX9
++#if defined(RSDK_USE_DESKTOP)
++#include "DesktopRenderDevice.cpp"
++#elif RETRO_RENDERDEVICE_DIRECTX9
+ #include "DX9/DX9RenderDevice.cpp"
+ #elif RETRO_RENDERDEVICE_DIRECTX11
+ #include "DX11/DX11RenderDevice.cpp"
+@@ -382,7 +384,11 @@ void RSDK::SetScreenSize(uint8 screenID, uint16 width, uint16 height)
+         ScreenInfo *screen = &screens[screenID];
+ 
+         screen->size.x   = width;
++#if defined(RSDK_USE_DESKTOP)
++        screen->size.y   = height;
++#else
+         screen->size.y   = height & 0xFFF0;
++#endif
+         screen->pitch    = (screen->size.x + 15) & 0xFFFFFFF0;
+         screen->center.x = screen->size.x >> 1;
+         screen->center.y = screen->size.y >> 1;
+diff --git a/RSDKv5/RSDK/Graphics/Drawing.hpp b/RSDKv5/RSDK/Graphics/Drawing.hpp
+index c4ad7ec..65aab51 100644
+--- a/RSDKv5/RSDK/Graphics/Drawing.hpp
++++ b/RSDKv5/RSDK/Graphics/Drawing.hpp
+@@ -4,7 +4,11 @@
+ namespace RSDK
+ {
+ 
++#if defined(RSDK_USE_DESKTOP)
++#define SURFACE_COUNT (0x100)
++#else
+ #define SURFACE_COUNT (0x40)
++#endif
+ 
+ #ifndef SCREEN_COUNT
+ #if RETRO_REV02
+@@ -242,7 +246,9 @@ private:
+     static void GetDisplays();
+ };
+ 
+-#if RETRO_RENDERDEVICE_DIRECTX9
++#if defined(RSDK_USE_DESKTOP)
++#include "DesktopRenderDevice.hpp"
++#elif RETRO_RENDERDEVICE_DIRECTX9
+ #include "DX9/DX9RenderDevice.hpp"
+ #elif RETRO_RENDERDEVICE_DIRECTX11
+ #include "DX11/DX11RenderDevice.hpp"
+diff --git a/RSDKv5/RSDK/Graphics/Sprite.cpp b/RSDKv5/RSDK/Graphics/Sprite.cpp
+index 6d27803..67e6552 100644
+--- a/RSDKv5/RSDK/Graphics/Sprite.cpp
++++ b/RSDKv5/RSDK/Graphics/Sprite.cpp
+@@ -1,4 +1,7 @@
+ #include "RSDK/Core/RetroEngine.hpp"
++#if defined(RSDK_USE_DESKTOP)
++extern "C" void Desktop_CaptureSpritePalette(uint16 id, const uint32 *palette);
++#endif
+ 
+ using namespace RSDK;
+ 
+@@ -964,6 +967,9 @@ uint16 RSDK::LoadSpriteSheet(const char *filename, uint8 scope)
+ #endif
+         image.pixels = surface->pixels;
+         image.Load(NULL, false);
++#if defined(RSDK_USE_DESKTOP)
++        Desktop_CaptureSpritePalette(id, image.palette);
++#endif
+ 
+ #if RETRO_USE_ORIGINAL_CODE
+         image.palette = NULL;
+diff --git a/RSDKv5/RSDK/Graphics/Video.hpp b/RSDKv5/RSDK/Graphics/Video.hpp
+index cb1913f..dddd382 100644
+--- a/RSDKv5/RSDK/Graphics/Video.hpp
++++ b/RSDKv5/RSDK/Graphics/Video.hpp
+@@ -4,6 +4,7 @@
+ namespace RSDK
+ {
+ 
++#ifndef RSDK_USE_DESKTOP
+ struct VideoManager {
+     static FileInfo file;
+ 
+@@ -21,6 +22,7 @@ struct VideoManager {
+     static ogg_int64_t granulePos;
+     static bool32 initializing;
+ };
++#endif
+ 
+ bool32 LoadVideo(const char *filename, double startDelay, bool32 (*skipCallback)());
+ void ProcessVideo();
+diff --git a/RSDKv5/RSDK/Scene/Object.cpp b/RSDKv5/RSDK/Scene/Object.cpp
+index 95a89de..73a3e77 100644
+--- a/RSDKv5/RSDK/Scene/Object.cpp
++++ b/RSDKv5/RSDK/Scene/Object.cpp
+@@ -1,6 +1,8 @@
+ #include "RSDK/Core/RetroEngine.hpp"
+ 
+ using namespace RSDK;
++extern "C" bool Desktop_BackgroundEntityAllowed(int);
++extern "C" bool Desktop_BackgroundDrawNeeded();
+ 
+ #if RETRO_REV0U
+ #include "Legacy/ObjectLegacy.cpp"
+@@ -448,7 +450,7 @@ void RSDK::ProcessObjects()
+             }
+ 
+             if (sceneInfo.entity->inRange) {
+-                if (objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update)
++                if (Desktop_BackgroundEntityAllowed(sceneInfo.entity->classID) && objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update)
+                     objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update();
+ 
+                 if (sceneInfo.entity->drawGroup < DRAWGROUP_COUNT)
+@@ -489,7 +491,7 @@ void RSDK::ProcessObjects()
+         sceneInfo.entity = &objectEntityList[e];
+ 
+         if (sceneInfo.entity->inRange) {
+-            if (objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate)
++            if (Desktop_BackgroundEntityAllowed(sceneInfo.entity->classID) && objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate)
+                 objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate();
+         }
+ 
+@@ -527,7 +529,7 @@ void RSDK::ProcessPausedObjects()
+ 
+         if (sceneInfo.entity->classID) {
+             if (sceneInfo.entity->active == ACTIVE_ALWAYS || sceneInfo.entity->active == ACTIVE_PAUSED) {
+-                if (objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update)
++                if (Desktop_BackgroundEntityAllowed(sceneInfo.entity->classID) && objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update)
+                     objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update();
+ 
+                 if (sceneInfo.entity->drawGroup < DRAWGROUP_COUNT)
+@@ -550,7 +552,7 @@ void RSDK::ProcessPausedObjects()
+         sceneInfo.entity = &objectEntityList[e];
+ 
+         if (sceneInfo.entity->active == ACTIVE_ALWAYS || sceneInfo.entity->active == ACTIVE_PAUSED) {
+-            if (objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate)
++            if (Desktop_BackgroundEntityAllowed(sceneInfo.entity->classID) && objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate)
+                 objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate();
+         }
+ 
+@@ -670,7 +672,7 @@ void RSDK::ProcessFrozenObjects()
+ 
+             if (sceneInfo.entity->inRange) {
+                 if (sceneInfo.entity->active == ACTIVE_ALWAYS || sceneInfo.entity->active == ACTIVE_PAUSED) {
+-                    if (objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update)
++                    if (Desktop_BackgroundEntityAllowed(sceneInfo.entity->classID) && objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update)
+                         objectClassList[stageObjectIDs[sceneInfo.entity->classID]].update();
+                 }
+ 
+@@ -697,7 +699,7 @@ void RSDK::ProcessFrozenObjects()
+ 
+         if (sceneInfo.entity->inRange) {
+             if (sceneInfo.entity->active == ACTIVE_ALWAYS || sceneInfo.entity->active == ACTIVE_PAUSED) {
+-                if (objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate)
++                if (Desktop_BackgroundEntityAllowed(sceneInfo.entity->classID) && objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate)
+                     objectClassList[stageObjectIDs[sceneInfo.entity->classID]].lateUpdate();
+             }
+ 
+@@ -721,6 +723,7 @@ void RSDK::ProcessFrozenObjects()
+ }
+ void RSDK::ProcessObjectDrawLists()
+ {
++    if (!Desktop_BackgroundDrawNeeded()) return;
+     if (sceneInfo.state != ENGINESTATE_LOAD && sceneInfo.state != (ENGINESTATE_LOAD | ENGINESTATE_STEPOVER)) {
+         for (int32 s = 0; s < videoSettings.screenCount; ++s) {
+             currentScreen             = &screens[s];
+@@ -761,7 +764,7 @@ void RSDK::ProcessObjectDrawLists()
+                         validDraw            = false;
+                         sceneInfo.entity     = &objectEntityList[list->entries[i]];
+                         if (sceneInfo.entity->visible) {
+-                            if (objectClassList[stageObjectIDs[sceneInfo.entity->classID]].draw)
++                            if (Desktop_BackgroundEntityAllowed(sceneInfo.entity->classID) && objectClassList[stageObjectIDs[sceneInfo.entity->classID]].draw)
+                                 objectClassList[stageObjectIDs[sceneInfo.entity->classID]].draw();
+ 
+ #if RETRO_VER_EGS || RETRO_USE_DUMMY_ACHIEVEMENTS
+@@ -1241,3 +1244,5 @@ void RSDK::ClearStageObjects()
+         }
+     }
+ }
++
++
+diff --git a/RSDKv5/RSDK/Storage/Storage.cpp b/RSDKv5/RSDK/Storage/Storage.cpp
+index 17c8a99..f45e4c8 100644
+--- a/RSDKv5/RSDK/Storage/Storage.cpp
++++ b/RSDKv5/RSDK/Storage/Storage.cpp
+@@ -32,6 +32,15 @@ bool32 RSDK::InitStorage()
+     dataStorage[DATASET_STG].storageLimit = 24 * 1024 * 1024; // 24MB
+     dataStorage[DATASET_MUS].storageLimit = 8 * 1024 * 1024;  //  8MB
+     dataStorage[DATASET_SFX].storageLimit = 32 * 1024 * 1024; // 32MB
++#if RSDK_USE_DESKTOP
++    // A desktop session keeps multiple acts' boss sounds alive for boss rush.
++    // Wallpaper workers retain the ordinary budget because they do not play SFX.
++    if (!getenv("DESKTOP_MANIA_BACKGROUND")) dataStorage[DATASET_SFX].storageLimit = 128 * 1024 * 1024;
++    // The desktop sandbox retains assets from many acts in one session.
++    // Retail loads one act at a time and its 24MB stage pool is insufficient.
++    if (!getenv("DESKTOP_MANIA_BACKGROUND") && !getenv("DESKTOP_MANIA_NATIVE_BOSS"))
++        dataStorage[DATASET_STG].storageLimit = 128 * 1024 * 1024;
++#endif
+     dataStorage[DATASET_STR].storageLimit = 2 * 1024 * 1024;  //  2MB
+     dataStorage[DATASET_TMP].storageLimit = 8 * 1024 * 1024;  //  8MB
+ 
+@@ -164,6 +173,10 @@ void RSDK::AllocateStorage(void **dataPtr, uint32 size, StorageDataSets dataSet,
+                 memset(*data, 0, size);
+         }
+     }
++#if RSDK_USE_DESKTOP
++    if(!*data){FILE*f=fopen("desktop-memory.log","a");if(f){fprintf(f,"ALLOCATION FAILED set=%d bytes=%u used=%u limit=%u entries=%u\n",dataSet,size,dataStorage[dataSet].usedStorage*4,dataStorage[dataSet].storageLimit,dataStorage[dataSet].entryCount);fclose(f);}}
++#endif
++
+ }
+ 
+ void RSDK::RemoveStorageEntry(void **dataPtr)
+@@ -357,3 +370,7 @@ void RSDK::GarbageCollectStorage(StorageDataSets set)
+         }
+     }
+ }
++
++#if RSDK_USE_DESKTOP
++extern "C" __declspec(dllexport) void Desktop_MemoryStats(int*out){if(!out)return;for(int i=0;i<DATASET_MAX;i++){out[4*i]=dataStorage[i].usedStorage*4;out[4*i+1]=dataStorage[i].storageLimit;out[4*i+2]=dataStorage[i].entryCount;out[4*i+3]=dataStorage[i].clearCount;}}
++#endif
+diff --git a/RSDKv5/RSDK/User/Core/UserCore.cpp b/RSDKv5/RSDK/User/Core/UserCore.cpp
+index 7742ae6..64ae069 100644
+--- a/RSDKv5/RSDK/User/Core/UserCore.cpp
++++ b/RSDKv5/RSDK/User/Core/UserCore.cpp
+@@ -1,6 +1,9 @@
+ #include "RSDK/Core/RetroEngine.hpp"
+ 
+ #include "iniparser/iniparser.h"
++#ifdef RSDK_USE_DESKTOP
++extern "C" bool32 Desktop_LoadRetailData(const char *, bool32);
++#endif
+ 
+ // ====================
+ // API Cores
+@@ -310,7 +313,11 @@ void RSDK::LoadSettingsINI()
+ #endif
+ 
+         engine.devMenu = true;
++#ifdef RSDK_USE_DESKTOP
++        if (Desktop_LoadRetailData(iniparser_getstring(ini, "Game:dataFile", "Data.rsdk"), useBuffer))
++#else
+         if (LoadDataPack(iniparser_getstring(ini, "Game:dataFile", "Data.rsdk"), 0, useBuffer))
++#endif
+             engine.devMenu = iniparser_getboolean(ini, "Game:devMenu", false);
+ 
+ #if !RETRO_USE_ORIGINAL_CODE
+@@ -554,7 +561,11 @@ void RSDK::LoadSettingsINI()
+         }
+ 
+         SaveSettingsINI(true);
++#ifdef RSDK_USE_DESKTOP
++        engine.devMenu = !Desktop_LoadRetailData("Data.rsdk", useBuffer);
++#else
+         engine.devMenu = LoadDataPack("Data.rsdk", 0, useBuffer);
++#endif
+     }
+ }
+ 
+diff --git a/RSDKv5/main.cpp b/RSDKv5/main.cpp
+index 6557110..215d697 100644
+--- a/RSDKv5/main.cpp
++++ b/RSDKv5/main.cpp
+@@ -1,5 +1,8 @@
+ #include "RSDK/Core/RetroEngine.hpp"
+ #include "main.hpp"
++#ifdef RSDK_USE_DESKTOP
++#include <vector>
++#endif
+ 
+ #if RETRO_STANDALONE
+ #define LinkGameLogic RSDK::LinkGameLogic
+@@ -18,12 +21,12 @@ INT WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine,
+     RSDK::RenderDevice::hPrevInstance = hPrevInstance;
+     RSDK::RenderDevice::nShowCmd      = nShowCmd;
+ 
+-    return RSDK_main(1, &lpCmdLine, LinkGameLogic);
++    return RSDK_main(1, &lpCmdLine, (void *)LinkGameLogic);
+ }
+ #else
+ INT WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, INT nShowCmd)
+ {
+-    return RSDK_main(1, &lpCmdLine, LinkGameLogic);
++    return RSDK_main(1, &lpCmdLine, (void *)LinkGameLogic);
+ }
+ #endif
+ 
+@@ -80,6 +83,13 @@ int32 main(int32 argc, char *argv[]) { return RSDK_main(argc, argv, (void *)Link
+ 
+ int32 RSDK_main(int32 argc, char **argv, void *linkLogicPtr)
+ {
++#ifdef RSDK_USE_DESKTOP
++    wchar_t executable[MAX_PATH];if(GetModuleFileNameW(nullptr,executable,MAX_PATH)){wchar_t*slash=wcsrchr(executable,L'\\');if(slash){*slash=0;SetCurrentDirectoryW(executable);}}
++    std::vector<char*> desktopArgs;bool hasStage=false;for(int n=0;n<argc;n++){desktopArgs.push_back(argv[n]);if(strstr(argv[n],"stage="))hasStage=true;}
++    char desktopDefault[]="stage=GHZ;scene=1;filter=1;";if(!hasStage){desktopArgs.push_back(desktopDefault);argc=(int)desktopArgs.size();argv=desktopArgs.data();}
++#endif
++
++
+     RSDK::linkGameLogic = (RSDK::LogicLinkHandle)linkLogicPtr;
+ 
+     RSDK::InitCoreAPI();
+@@ -89,4 +99,4 @@ int32 RSDK_main(int32 argc, char **argv, void *linkLogicPtr)
+     RSDK::ReleaseCoreAPI();
+ 
+     return exitCode;
+-}
+\ No newline at end of file
++}

@@ -1,0 +1,272 @@
+#include "RSDK/Core/RetroEngine.hpp"
+#include <vector>
+#include <string>
+#include <memory>
+#include <algorithm>
+#include <cstring>
+#include <cmath>
+#include <cstddef>
+#include <array>
+using namespace RSDK;
+struct EditorBank {uint8 pixels[TILESET_SIZE];uint16 palette[256];int green[1024];CollisionMask masks[2][4096];TileInfo info[2][4096];};
+struct EditorStamp {int w=8,h=8,category=0,ramp=0,bankCode=-1,hiddenRows=0,lowY=0,highY=0,highX=0,sourceX=0,sourceY=0,loopFlip=0;std::string name;std::vector<uint16> tiles[2];};
+struct EditorAct {const char*zone,*label,*folder,*scene;bool loaded=false;std::shared_ptr<EditorBank>bank;std::vector<EditorStamp>stamps;std::vector<int>categories[4];};
+static EditorAct acts[]={
+ {"Green Hill","Act 1","GHZ","1"},{"Green Hill","Act 2","GHZ","2"},
+ {"Chemical Plant","Act 1","CPZ","1"},{"Chemical Plant","Act 2","CPZ","2"},
+ {"Studiopolis","Act 1","SPZ1","1"},{"Studiopolis","Act 2","SPZ2","1"},
+ {"Flying Battery","Act 1","FBZ","1"},{"Flying Battery","Act 2","FBZ","2"},
+ {"Press Garden","Act 1","PSZ1","1"},{"Press Garden","Act 2","PSZ2","2"},
+ {"Stardust Speedway","Act 1","SSZ1","1"},{"Stardust Speedway","Act 2","SSZ2","1"},{"Stardust Speedway","Metal Sonic arena","SSZ2","2"},
+ {"Hydrocity","Act 1","HCZ","1"},{"Hydrocity","Act 2","HCZ","2"},
+ {"Mirage Saloon","Act 1 - Sonic / Tails","MSZ","1"},{"Mirage Saloon","Act 1 - Knuckles","MSZ","1k"},{"Mirage Saloon","Act 2","MSZ","2"},{"Mirage Saloon","Act 1 - Encore","MSZ","1e"},
+ {"Oil Ocean","Act 1","OOZ1","1"},{"Oil Ocean","Act 2","OOZ2","2"},
+ {"Lava Reef","Act 1","LRZ1","1"},{"Lava Reef","Act 2","LRZ2","1"},{"Lava Reef","Hidden Palace","LRZ3","1"},
+ {"Metallic Madness","Act 1","MMZ","1"},{"Metallic Madness","Act 2","MMZ","2"},
+ {"Titanic Monarch","Act 1","TMZ1","1"},{"Titanic Monarch","Act 2","TMZ2","1"},{"Titanic Monarch","Final arena","TMZ3","1"},
+ {"Egg Reverie","Final boss","ERZ","1"},{"Angel Island","Mania","AIZ","1"},{"Angel Island","Encore","AIZ","2"}
+};
+static constexpr int ACTS=sizeof(acts)/sizeof(acts[0]);
+struct EditorWorld {uint16 tiles[2][256*64];uint8 act[2][256*64];uint16 owner[2][256*64];uint8 hidden[2][256*64];uint32 nextOwner;struct{int owner,x,y;}loops[128];struct{int owner,ox,oy;}placements[256];};
+static EditorWorld world;static int currentAct;static uint32 editorRevision=1;
+extern "C" __declspec(dllexport) uint32 Desktop_EditorRevision(){return editorRevision;}
+static EditorWorld dragBase;static int dragOwner,dragMouseX,dragMouseY,dragMinX,dragMinY,dragMaxX,dragMaxY,dragOffsetX,dragOffsetY;
+struct DragCell{int layer,x,y;uint16 tile;uint8 act,hidden;};static std::vector<DragCell>dragCells;
+
+static std::shared_ptr<EditorBank> cleanBank;
+static EditorBank*getBank(int code){return code==128?cleanBank.get(): code>=0&&code<ACTS?acts[code].bank.get():nullptr;}
+static uint16 collisionLayout[4][32*32];
+struct RampRig{uint16 owner;int l,t,r,b,ox=0,oy=0,side,inverted=0;};static std::vector<RampRig>rampRigs;static bool rigsDirty=true;static int windowRects[256][4],windowCount,desktopFloor=600;
+static int rigIndices[65536];static int wrapWidth,wrapEnabled;
+static RampRig*rigFor(uint16 owner){int index=rigIndices[owner]-1;return index>=0&&index<(int)rampRigs.size()&&rampRigs[index].owner==owner?&rampRigs[index]:nullptr;}
+extern "C" __declspec(dllexport) void Desktop_EditorWorld(int width,int wrap){wrapWidth=width;wrapEnabled=wrap;}
+static int periodicX(int x){if(wrapEnabled&&wrapWidth>0){x%=wrapWidth;if(x<0)x+=wrapWidth;}return x;}
+static void setPlacement(int owner,int ox,int oy){for(auto&p:world.placements)if(p.owner==owner){if(p.ox!=ox||p.oy!=oy)editorRevision++;p.ox=ox;p.oy=oy;return;}for(auto&p:world.placements)if(!p.owner){editorRevision++;p.owner=owner;p.ox=ox;p.oy=oy;return;}}
+static void rebuildRigs(){if(!rigsDirty)return;rigsDirty=false;auto previous=rampRigs;rampRigs.clear();memset(rigIndices,0,sizeof(rigIndices));static int bounds[65536][5];memset(bounds,0,sizeof(bounds));std::vector<int>owners;for(int l=0;l<2;l++)for(int c=0;c<16384;c++){int owner=world.owner[l][c];uint16 tile=world.tiles[l][c];if(!owner||tile==65535)continue;auto*b=bounds[owner];int x=c&255,y=c/256;if(!b[4]){b[0]=b[2]=x;b[1]=b[3]=y;b[4]=1;owners.push_back(owner);}else{b[0]=std::min(b[0],x);b[1]=std::min(b[1],y);b[2]=std::max(b[2],x);b[3]=std::max(b[3],y);}}
+for(int owner:owners){auto*b=bounds[owner];if(b[2]-b[0]!=4||b[3]-b[1]!=3)continue;int side=0,inverted=0;for(int l=0;l<2;l++)for(int y=b[1];y<=b[3];y++)for(int x=b[0];x<=b[2];x++){int cell=x+y*256;uint16 tile=world.tiles[l][cell];if(world.owner[l][cell]==owner&&world.act[l][cell]==0&&tile!=65535&&(tile&1023)==380){side=tile&1024?-1:1;inverted=(tile&2048)==0;}}if(!side)continue;RampRig rig={(uint16)owner,b[0]*16,b[1]*16,(b[2]+1)*16,(b[3]+1)*16,0,0,side,inverted};for(auto&old:previous)if(old.owner==owner){rig.ox=old.ox;rig.oy=old.oy;}bool placed=false;for(auto&p:world.placements)if(p.owner==owner){rig.ox=p.ox;rig.oy=p.oy;placed=true;break;}if(!placed&&!inverted&&abs(rig.b-desktopFloor)<=16)rig.oy=desktopFloor-rig.b;rigIndices[owner]=rampRigs.size()+1;rampRigs.push_back(rig);}}
+extern "C" __declspec(dllexport) void Desktop_EditorWindows(int*rects,int count,int floor,int snap){desktopFloor=floor;windowCount=std::min(count,256);for(int i=0;i<windowCount;i++)memcpy(windowRects[i],rects+i*4,16);rebuildRigs();if(snap)for(auto&r:rampRigs){int anchor=r.side>0?r.r-1:r.l+1;int best=17;for(int n=0;n<windowCount;n++){int edge=r.side>0?windowRects[n][0]:windowRects[n][2];int distance=abs(edge-anchor);if(distance<best&&r.b+r.oy>=windowRects[n][1]&&r.t+r.oy<=windowRects[n][3]+16){best=distance;r.ox=edge-anchor;setPlacement(r.owner,r.ox,r.oy);}}}}
+struct SourceBand{int factor=256,speed=0;};struct SourceLayer {std::string name;int w,h,type=0,group=0,factor=256,speed=0;std::vector<uint16>tiles;std::vector<uint8>lines;std::vector<SourceBand>bands;};
+static uint16 sourceTile(const SourceLayer*l,int x,int y){return l&&x>=0&&y>=0&&x<l->w&&y<l->h?l->tiles[x+y*l->w]:0xFFFF;}
+static std::vector<SourceLayer> readScene(EditorAct&a,int bossLayers=0){
+    char path[128];snprintf(path,sizeof(path),"Data/Stages/%s/Scene%s.bin",a.folder,a.scene);FileInfo f;InitFileInfo(&f);std::vector<SourceLayer>layers;
+    if(!LoadFile(&f,path,FMODE_RB))return layers;
+    if(ReadInt32(&f,false)!=RSDK_SIGNATURE_SCN){CloseFile(&f);return layers;}
+    Seek_Cur(&f,16);int len=ReadInt8(&f);Seek_Cur(&f,len+1);int count=ReadInt8(&f);
+    for(int n=0;n<count;n++){ReadInt8(&f);char name[256];ReadString(&f,name);int type=ReadInt8(&f),group=ReadInt8(&f);int w=(uint16)ReadInt16(&f),h=(uint16)ReadInt16(&f),factor=(int16)ReadInt16(&f),speed=(int16)ReadInt16(&f);int scroll=(uint16)ReadInt16(&f);std::vector<SourceBand>bands(scroll);for(int b=0;b<scroll;b++){bands[b].factor=(int16)ReadInt16(&f);bands[b].speed=(int16)ReadInt16(&f);Seek_Cur(&f,2);}
+        uint8*bytes=nullptr;int lineBytes=ReadCompressed(&f,&bytes);std::vector<uint8>lines;if(lineBytes>0)lines.assign(bytes,bytes+lineBytes);RemoveStorageEntry((void**)&bytes);bytes=nullptr;int size=ReadCompressed(&f,&bytes);
+        if((strstr(name,"FG")||(bossLayers&&!strcmp(name,"Lift Background"))||bossLayers>=2&&group<DRAWGROUP_COUNT) && w>0 && h>0 && (int64)w*h*2<=size){SourceLayer layer;layer.name=name;layer.w=w;layer.h=h;layer.type=type;layer.group=group;layer.factor=factor;layer.speed=speed;layer.lines=std::move(lines);layer.bands=std::move(bands);layer.tiles.resize(w*h);memcpy(layer.tiles.data(),bytes,w*h*2);layers.push_back(std::move(layer));}
+        RemoveStorageEntry((void**)&bytes);
+    }CloseFile(&f);return layers;
+}
+static std::shared_ptr<EditorBank> loadBank(EditorAct&a){
+    for(auto&other:acts)if(other.bank&&!strcmp(other.folder,a.folder))return other.bank;
+    auto bank=std::make_shared<EditorBank>();char path[128];
+    snprintf(path,sizeof(path),"Data/Stages/%s/16x16Tiles.gif",a.folder);ImageGIF gif;
+    if(!gif.Load(path,true))return nullptr;gif.pixels=bank->pixels;gif.Load(nullptr,false);gif.pixels=nullptr;
+    for(int i=0;i<256;i++){uint32 c=gif.palette[i];bank->palette[i]=rgb32To16_R[(c>>16)&255]|rgb32To16_G[(c>>8)&255]|rgb32To16_B[c&255];}
+    FileInfo f;InitFileInfo(&f);snprintf(path,sizeof(path),"Data/Stages/%s/StageConfig.bin",a.folder);
+    if(LoadFile(&f,path,FMODE_RB)){if(ReadInt32(&f,false)==RSDK_SIGNATURE_CFG){ReadInt8(&f);int objects=ReadInt8(&f);char name[256];for(int n=0;n<objects;n++)ReadString(&f,name);
+        for(int p=0;p<8;p++){uint16 rows=ReadInt16(&f);for(int r=0;r<16;r++)if(rows&(1<<r))for(int c=0;c<16;c++){int red=ReadInt8(&f),green=ReadInt8(&f),blue=ReadInt8(&f);if(!p)bank->palette[r*16+c]=rgb32To16_R[red]|rgb32To16_G[green]|rgb32To16_B[blue];}}}CloseFile(&f);}
+    for(int t=0;t<1024;t++){bank->green[t]=0;for(int p=0;p<256;p++){uint16 c=bank->palette[bank->pixels[t*256+p]];int r=c>>11,g=((c>>5)&63)/2,b=c&31;if(g>r+4&&g>b+4&&g>10)bank->green[t]++;}}
+    static CollisionMask savedMasks[2][4096];static TileInfo savedInfo[2][4096];memcpy(savedMasks,collisionMasks,sizeof(savedMasks));memcpy(savedInfo,tileInfo,sizeof(savedInfo));
+    snprintf(path,sizeof(path),"Data/Stages/%s/TileConfig.bin",a.folder);LoadTileConfig(path);memcpy(bank->masks,collisionMasks,sizeof(bank->masks));memcpy(bank->info,tileInfo,sizeof(bank->info));memcpy(collisionMasks,savedMasks,sizeof(savedMasks));memcpy(tileInfo,savedInfo,sizeof(savedInfo));return bank;
+}
+static EditorStamp extract(const SourceLayer*low,const SourceLayer*high,int x,int y,int w,int h){EditorStamp s;s.w=w;s.h=h;
+    for(int l=0;l<2;l++){s.tiles[l].resize(w*h);for(int yy=0;yy<h;yy++)for(int xx=0;xx<w;xx++)s.tiles[l][xx+yy*w]=sourceTile(l?high:low,x+xx,y+yy);}return s;}
+static int addStamp(EditorAct&a,EditorStamp s,int category){int id=a.stamps.size();s.category=category;a.categories[category].push_back(id);a.stamps.push_back(std::move(s));return id;}
+static int greenCount(EditorBank&b,uint16 tile){return tile==0xFFFF?0:b.green[tile&1023];}
+static bool grassFloor(EditorBank&b,const SourceLayer*low,const SourceLayer*high,int px,int nearY,int*height,int*angle){int best=100000,bestY=0,bestAngle=0;
+    for(int l=0;l<2;l++)for(int cy=std::max(0,(nearY-48)/16);cy<=(nearY+24)/16;cy++){uint16 t=sourceTile(l?high:low,px/16,cy);if(t==0xFFFF||!(t&0x1000))continue;int m=b.masks[0][t&4095].floorMasks[px&15],a=b.info[0][t&4095].floorAngle;if(m==255||(a>=64&&a<=192))continue;
+        int green=greenCount(b,t)+greenCount(b,sourceTile(high,px/16,cy))+greenCount(b,sourceTile(low,px/16,cy-1))+greenCount(b,sourceTile(high,px/16,cy-1));if(green<8)continue;int y=cy*16+m,d=abs(y-nearY);if(d<best){best=d;bestY=y;bestAngle=a;}}
+    if(best==100000)return false;*height=bestY;*angle=bestAngle;return true;
+}
+static EditorStamp mirrorStamp(EditorStamp s){for(int l=0;l<2;l++)for(int y=0;y<s.h;y++){std::reverse(s.tiles[l].begin()+y*s.w,s.tiles[l].begin()+(y+1)*s.w);for(int x=0;x<s.w;x++){auto&t=s.tiles[l][x+y*s.w];if(t!=0xFFFF)t^=1024;}}s.ramp=-s.ramp;s.highX=s.w*16-s.highX;return s;}
+static EditorStamp invertStamp(EditorStamp s){for(int l=0;l<2;l++){for(int y=0;y<s.h/2;y++)for(int x=0;x<s.w;x++)std::swap(s.tiles[l][x+y*s.w],s.tiles[l][x+(s.h-1-y)*s.w]);for(auto&t:s.tiles[l])if(t!=0xFFFF)t=((t^2048)&0x0FFF)|((t&0x5000)<<1)|((t&0xA000)>>1);}s.ramp*=2;s.lowY=s.h*16-s.lowY;s.highY=s.h*16-s.highY;return s;}
+static EditorStamp nativeRamp(EditorAct&a,const SourceLayer*low,const SourceLayer*high,bool window){
+    // The original bare concave ramp at the beginning of Green Hill Act 1.
+    // Preserve its tile pixels, flips, angles and both collision planes.
+    auto s=extract(low,high,window?114:112,window?56:55,window?5:14,window?4:11);
+    s.sourceX=112;s.sourceY=55;s.lowY=80;s.highY=16;s.highX=112;s.ramp=window?1:0;
+    s.name=window?"Window ramp up right":"Grass connector ramp up right";
+    s.tiles[1].assign(s.w*s.h,0xFFFF);
+    for(int x=0;x<s.w;x++){
+        int surface=-1;
+        for(int y=0;y<s.h;y++){uint16 t=s.tiles[0][x+y*s.w];if(t!=0xFFFF&&(t&0x1000)){bool valid=false;for(int k=0;k<16;k++)if(a.bank->masks[0][t&4095].floorMasks[k]!=255)valid=true;if(valid){surface=y;break;}}}
+        for(int y=0;y<(surface<0?s.h:surface);y++)s.tiles[0][x+y*s.w]=0xFFFF;
+    }
+    if(window){s.sourceX=114;s.sourceY=56;s.lowY=64;s.highY=0;s.highX=79;}
+    return s;
+}static void cleanTerrain(EditorAct&a,EditorStamp&s,const SourceLayer*low){
+    uint16 caps[4096];int scores[4096];std::fill(caps,caps+4096,0xFFFF);std::fill(scores,scores+4096,100000);auto&b=*a.bank;
+    for(int y=1;y<low->h;y++)for(int x=0;x<low->w;x++){uint16 t=sourceTile(low,x,y),cap=sourceTile(low,x,y-1);if(t==0xFFFF||!(t&0xF000)||cap==0xFFFF||(cap&0xF000)||greenCount(b,cap)<8)continue;int nongreen=0;
+        for(int p=0;p<256;p++){uint8 c=b.pixels[(cap&1023)*256+p];if(!c)continue;uint16 rgb=b.palette[c];int r=rgb>>11,g=((rgb>>5)&63)/2,blue=rgb&31;if(g<=r||g<=blue)nongreen++;}
+        int upper=0,lower=0;for(int p=0;p<256;p++)if(b.pixels[(cap&1023)*256+p]){if(p<128)upper++;else lower++;}bool fullBase=true;for(int k=0;k<16;k++){int xx=cap&1024?15-k:k,yy=cap&2048?0:15;if(!b.pixels[(cap&1023)*256+yy*16+xx])fullBase=false;}int score=nongreen;if(fullBase&&!upper&&lower>=64&&score<16&&score<scores[t&4095]){scores[t&4095]=score;caps[t&4095]=cap;}}
+    s.tiles[1].assign(s.w*s.h,0xFFFF);
+    for(int x=0;x<s.w;x++){int surface=-1;for(int y=0;y<s.h;y++)if(s.tiles[0][x+y*s.w]!=0xFFFF&&(s.tiles[0][x+y*s.w]&0xF000)){uint16 t=s.tiles[0][x+y*s.w];bool active=false;for(int k=0;k<16;k++)if(b.masks[0][t&4095].floorMasks[k]!=255){active=true;break;}if(active){surface=y;break;}}if(surface<0){for(int y=0;y<s.h;y++)s.tiles[0][x+y*s.w]=0xFFFF;continue;}
+        uint16 primary=s.tiles[0][x+surface*s.w];for(int y=0;y<surface;y++)s.tiles[0][x+y*s.w]=0xFFFF;if(surface>0&&greenCount(b,primary)<8&&caps[primary&4095]!=0xFFFF)s.tiles[0][x+(surface-1)*s.w]=caps[primary&4095];}
+}
+static void naturalPieces(EditorAct&a,const SourceLayer*low,const SourceLayer*high){if(!low)return;EditorStamp pieces[3];bool found[3]={};auto&b=*a.bank;
+    for(int cy=1;cy<low->h-4;cy++)for(int cx=0;cx<low->w-26;cx++){
+        uint16 first=sourceTile(low,cx,cy);if(first==0xFFFF||!(first&0x1000)||b.info[0][first&4095].floorAngle!=0)continue;int y0=cy*16+b.masks[0][first&4095].floorMasks[8];if(b.masks[0][first&4095].floorMasks[8]==255)continue;
+        int y=y0,angle=0,minY=y0,maxY=y0;bool flat=true;
+        for(int step=1;step<=24;step++){int nextY,nextAngle;if(!grassFloor(b,low,high,(cx+step)*16+8,y,&nextY,&nextAngle))break;y=nextY;angle=nextAngle;minY=std::min(minY,y);maxY=std::max(maxY,y);if(y!=y0||angle)flat=false;
+            int kind=-1;if(!found[0]&&step==15&&flat)kind=0;
+            if(!found[1]&&step>=8&&step<=24&&abs(y-y0)<=2&&!angle&&maxY-minY>=12&&maxY-minY<=64)kind=1;
+            if(!found[2]&&step>=5&&y0-y>=64&&angle>192&&angle<=216&&maxY<=y0+4)kind=2;
+            if(kind<0)continue;int top=std::max(0,minY/16-1),height=(maxY+15)/16-top+6;auto s=extract(low,high,cx,top,step+(kind==2?3:1),height);s.name=kind==0?"Flat grass":kind==1?"Bumpy grass":"Curved ramp up right";s.ramp=kind==2?1:0;s.lowY=y0-top*16;s.highY=kind==2?0:s.lowY;s.highX=kind==2?(step+1)*16:s.w*16;s.sourceX=cx;s.sourceY=top;cleanTerrain(a,s,low);pieces[kind]=std::move(s);found[kind]=true;
+            PrintLog(PRINT_NORMAL,"NATURAL %d source=%d,%d size=%dx%d low=%d angle=%d",kind,cx,top,step+1,height,y0-top*16,angle);break;
+        }
+        if(found[0]&&found[1]&&found[2])goto done;
+    }
+ done:
+    cleanBank=std::make_shared<EditorBank>();memcpy(cleanBank.get(),a.bank.get(),sizeof(EditorBank));
+    for(int tile=0;tile<1024;tile++){if(cleanBank->green[tile]<8)continue;int start=16;for(int y=0;y<16;y++){int green=0;for(int x=0;x<16;x++){uint8 c=cleanBank->pixels[tile*256+y*16+x];uint16 rgb=cleanBank->palette[c];int r=rgb>>11,g=((rgb>>5)&63)/2,blue=rgb&31;if(c&&g>r+4&&g>blue+4)green++;}if(green>=13){start=y;break;}}if(start>6&&start<16)for(int y=0;y<start;y++)memset(cleanBank->pixels+tile*256+y*16,0,16);}
+    for(int n=0;n<2;n++)if(found[n])pieces[n].bankCode=128;
+    for(int n=0;n<3;n++)if(found[n]){addStamp(a,pieces[n],3);if(n==1){auto s=mirrorStamp(pieces[n]);s.name="Bumpy grass - mirrored";addStamp(a,std::move(s),3);}if(n==2){auto s=mirrorStamp(pieces[n]);s.name="Curved ramp up left";addStamp(a,std::move(s),3);}}
+}
+static void addLoop(EditorAct&a,const SourceLayer*low,const SourceLayer*high){
+    if(!low)return;
+    auto solid=[&](int x,int y){for(int l=0;l<2;l++){uint16 t=sourceTile(l?high:low,x,y);if(t!=0xFFFF && a.bank->pixels[(t&1023)*256+8*16+8])return true;}return false;};
+    for(int y=2;y<low->h-12;y++)for(int x=4;x<low->w-12;x++){
+        if(!solid(x,y)||solid(x,y+1))continue;
+        int height=2;while(height<24&&!solid(x,y+height))height++;if(height<8||height>=24)continue;
+        int mid=y+height/2,left=x,right=x;while(x-left<20&&!solid(left-1,mid))left--;while(right-x<20&&!solid(right+1,mid))right++;
+        int width=right-left+1;if(width<8||width>24||!solid(left-1,mid)||!solid(right+1,mid))continue;
+        int topLeft=x,topRight=x;while(x-topLeft<20&&!solid(topLeft-1,y+1))topLeft--;while(topRight-x<20&&!solid(topRight+1,y+1))topRight++;
+        if(topRight-topLeft+1>width-4 || y<3)continue;
+        int bottomLeft=x,bottomRight=x;while(x-bottomLeft<20&&!solid(bottomLeft-1,y+height-1))bottomLeft--;while(bottomRight-x<20&&!solid(bottomRight+1,y+height-1))bottomRight++;if(bottomRight-bottomLeft+1>width-4)continue;
+        auto s=extract(low,high,left-4,y-3,width+8,height+7);s.name="Complete loop";addStamp(a,std::move(s),3);
+        PrintLog(PRINT_NORMAL,"LOOP source=%d,%d size=%dx%d",left-4,y-3,width+8,height+7);return;
+    }
+}
+static int loopInnerFloor(const EditorStamp&s,const EditorBank&bank){int x=s.w*8,bestEnd=s.lowY,bestLength=0,start=0;for(int y=0;y<=s.h*16;y++){bool solid=y==s.h*16;if(!solid)for(int l=0;l<2&&!solid;l++){uint16 tile=s.tiles[l][(x>>4)+(y>>4)*s.w];if(tile==65535)continue;for(int p=0;p<2&&!solid;p++){if(!(tile&(p?0xC000:0x3000)))continue;auto&m=bank.masks[p][tile&4095];int floor=m.floorMasks[x&15],roof=m.roofMasks[x&15];solid=floor!=255&&roof!=255&&(y&15)>=floor&&(y&15)<=roof;}}if(solid){if(y-start>bestLength){bestLength=y-start;bestEnd=y;}start=y+1;}}return bestLength>64?bestEnd:s.lowY;}
+static bool loadAct(int index){if(index<0||index>=ACTS)return false;auto&a=acts[index];if(a.loaded)return !a.stamps.empty();a.loaded=true;a.bank=loadBank(a);if(!a.bank)return false;
+    auto layers=readScene(a);const SourceLayer*low=nullptr,*high=nullptr;for(auto&l:layers){if(!low)low=&l;else if(!high)high=&l;if(l.name=="FG Low")low=&l;if(l.name=="FG High")high=&l;}if(!low)return false;
+    int width=std::max(low->w,high?high->w:0),height=std::max(low->h,high?high->h:0);
+    std::vector<uint64>hashes;
+    for(int y=0;y<height;y+=8)for(int x=0;x<width;x+=8){auto s=extract(low,high,x,y,8,8);bool any=false,solid=false,slope=false;int rising=0,falling=0,walls=0;uint64 hash=1469598103934665603ULL;
+        for(int l=0;l<2;l++)for(auto tile:s.tiles[l]){hash=(hash^tile)*1099511628211ULL;if(tile!=0xFFFF){any=true;if(tile&0x5000){solid=true;int angle=a.bank->info[0][tile&4095].floorAngle;if(angle&&(angle<64||angle>192)){slope=true;if(angle>192)rising++;else falling++;}if(angle==64||angle==128||angle==192){walls++;slope=true;}}}}
+        if(!any||std::find(hashes.begin(),hashes.end(),hash)!=hashes.end())continue;hashes.push_back(hash);s.sourceX=x;s.sourceY=y;s.name=std::string(!solid?"Scenery":!slope?"Flat / solid ground":rising&&falling?"Curves / mixed slopes":rising?"Ramp rises right":falling?"Ramp rises left":"Walls / ceilings")+" - section "+std::to_string(x/8+1)+","+std::to_string(y/8+1);addStamp(a,std::move(s),!solid?2:slope?1:0);
+    }
+    for(int c=0;c<3;c++)std::stable_sort(a.categories[c].begin(),a.categories[c].end(),[&](int left,int right){auto&l=a.stamps[left];auto&r=a.stamps[right];auto ln=l.name.substr(0,l.name.find(" - section")),rn=r.name.substr(0,r.name.find(" - section"));return ln!=rn?ln<rn:l.sourceY!=r.sourceY?l.sourceY<r.sourceY:l.sourceX<r.sourceX;});
+    if(index==0){naturalPieces(a,low,high);auto quarter=nativeRamp(a,low,high,true);addStamp(a,quarter,3);auto reverse=mirrorStamp(quarter);reverse.name="Window ramp up left";addStamp(a,std::move(reverse),3);auto wide=nativeRamp(a,low,high,false);addStamp(a,wide,3);auto wideLeft=mirrorStamp(wide);wideLeft.name="Grass connector ramp up left";addStamp(a,std::move(wideLeft),3);auto loop=extract(low,high,332,22,24,22);loop.name="Complete loop";loop.sourceX=332;loop.sourceY=22;int floor,angle;if(grassFloor(*a.bank,low,high,332*16+8,624,&floor,&angle))loop.lowY=floor-22*16;else loop.lowY=352;for(int l=0;l<2;l++)for(int y=0;y<22;y++)for(int x=0;x<loop.w;x++){uint16 t=loop.tiles[l][x+y*loop.w];if(t!=0xFFFF&&((x<4||x>=20)||(!(t&0xF000)&&greenCount(*a.bank,t)>8)))loop.tiles[l][x+y*loop.w]=0xFFFF;}loop.lowY=loopInnerFloor(loop,*a.bank);PrintLog(PRINT_NORMAL,"LOOP inner floor=%d",loop.lowY);auto invertedLoop=invertStamp(loop);addStamp(a,std::move(loop),3);invertedLoop.name="Complete loop - upside down";invertedLoop.loopFlip=1;auto opening=extract(low,high,80,44,48,24);opening.name="Opening valley - complete scenery";opening.sourceX=80;opening.sourceY=44;opening.lowY=200;addStamp(a,std::move(opening),3);auto upsideRight=invertStamp(quarter);upsideRight.name="Window ramp upside down - right";addStamp(a,upsideRight,3);auto upsideLeft=mirrorStamp(upsideRight);upsideLeft.name="Window ramp upside down - left";addStamp(a,std::move(upsideLeft),3);addStamp(a,std::move(invertedLoop),3);}
+    PrintLog(PRINT_NORMAL,"BUILDER %d %s %s: %d floors, %d slopes, %d scenery, %d easy",index,a.zone,a.label,(int)a.categories[0].size(),(int)a.categories[1].size(),(int)a.categories[2].size(),(int)a.categories[3].size());return true;
+}
+extern "C" __declspec(dllexport) int Desktop_EditorActCount(){return ACTS;}
+extern "C" __declspec(dllexport) const char*Desktop_EditorActZone(int n){return n>=0&&n<ACTS?acts[n].zone:"";}
+extern "C" __declspec(dllexport) const char*Desktop_EditorActName(int n){return n>=0&&n<ACTS?acts[n].label:"";}
+extern "C" __declspec(dllexport) int Desktop_EditorSelectAct(int n){if(!loadAct(n))return 0;currentAct=n;return 1;}
+extern "C" __declspec(dllexport) int Desktop_EditorCapture(){memset(&world,0,sizeof(world));memset(world.tiles,0xFF,sizeof(world.tiles));currentAct=0;loadAct(0);return acts[0].stamps.size();}
+extern "C" __declspec(dllexport) int Desktop_EditorCount(int c){return c>=0&&c<4?acts[currentAct].categories[c].size():0;}
+extern "C" __declspec(dllexport) int Desktop_EditorStamp(int c,int v){auto&a=acts[currentAct];if(c<0||c>3||a.categories[c].empty())return -1;v%=a.categories[c].size();return a.categories[c][v];}
+extern "C" __declspec(dllexport) const char*Desktop_EditorStampName(int id){auto&a=acts[currentAct];return id>=0&&id<(int)a.stamps.size()?a.stamps[id].name.c_str():"";}
+extern "C" __declspec(dllexport) int Desktop_EditorSize(int id,int*out){auto&a=acts[currentAct];if(id<0||id>=(int)a.stamps.size())return 0;auto&s=a.stamps[id];out[0]=s.w*16;out[1]=s.h*16;out[2]=s.ramp;return 1;}
+extern "C" __declspec(dllexport) int Desktop_EditorAnchor(int id,int*out){auto&a=acts[currentAct];if(id<0||id>=(int)a.stamps.size())return 0;auto&s=a.stamps[id];out[0]=s.highX;out[1]=s.highY;out[2]=s.ramp>0?8:s.w*16-8;out[3]=s.lowY;return 1;}
+extern "C" __declspec(dllexport) int Desktop_EditorLoops(int*out,int capacity){int n=0;for(auto&loop:world.loops)if(loop.owner && n<capacity){out[n*3]=loop.x;out[n*3+1]=loop.y;out[n*3+2]=loop.owner<0;n++;}return n;}
+extern "C" __declspec(dllexport) void Desktop_EditorPaint(int id,int tx,int ty){editorRevision++;rigsDirty=true;auto&a=acts[currentAct];if(id<-1||id>=(int)a.stamps.size())return;int w=id<0?8:a.stamps[id].w,h=id<0?8:a.stamps[id].h;uint16 owner=++world.nextOwner;if(!owner)owner=++world.nextOwner;
+    if(id>=0&&(a.stamps[id].name=="Complete loop"||a.stamps[id].loopFlip)){for(auto&loop:world.loops)if(!loop.owner){loop.owner=a.stamps[id].loopFlip?-(int)owner:owner;loop.x=tx*16;loop.y=ty*16;break;}}
+    for(int l=0;l<2;l++)for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(tx+x>=0&&tx+x<256&&ty+y>=0&&ty+y<64){int cell=tx+x+((ty+y)<<8);world.tiles[l][cell]=id<0?0xFFFF:a.stamps[id].tiles[l][x+y*w];world.act[l][cell]=id>=0&&a.stamps[id].bankCode>=0?a.stamps[id].bankCode:currentAct;world.owner[l][cell]=id<0?0:owner;world.hidden[l][cell]=id>=0&&x==a.stamps[id].highX/16&&y<a.stamps[id].hiddenRows;}}
+extern "C" __declspec(dllexport) int Desktop_EditorOwnerAt(int,int);
+extern "C" __declspec(dllexport) int Desktop_EditorEraseAt(int x,int y){editorRevision++;rigsDirty=true;if(x<0||x>=4096||y<0||y>=1024)return 0;int cell=(x>>4)+((y>>4)<<8);uint16 owner=Desktop_EditorOwnerAt(x,y);if(!owner)return 0;for(auto&p:world.placements)if(p.owner==owner)p.owner=0;for(auto&loop:world.loops)if(abs(loop.owner)==owner)loop.owner=0;
+    for(int l=0;l<2;l++)for(int n=0;n<256*64;n++)if(world.owner[l][n]==owner){world.tiles[l][n]=0xFFFF;world.owner[l][n]=0;}return 1;}
+extern "C" __declspec(dllexport) int Desktop_EditorOwnerAt(int x,int y){rebuildRigs();for(auto&r:rampRigs){int xx=x-r.ox,yy=y-r.oy;if(xx<r.l+(r.side<0)||xx>=r.r-(r.side>0)||yy<r.t||yy>=r.b)continue;int cell=(xx/16)+(yy/16)*256;for(int l=1;l>=0;l--){uint16 t=world.tiles[l][cell];if(world.owner[l][cell]!=r.owner||t==65535)continue;auto*b=getBank(world.act[l][cell]);int px=xx&15,py=yy&15;if(t&1024)px=15-px;if(t&2048)py=15-py;if(b&&b->pixels[(t&1023)*256+py*16+px])return r.owner;}}if(x<0||x>=4096||y<0||y>=1024)return 0;int cell=(x/16)+(y/16)*256;for(int l=1;l>=0;l--){uint16 t=world.tiles[l][cell];if(t==65535||world.hidden[l][cell]||rigFor(world.owner[l][cell]))continue;auto*b=getBank(world.act[l][cell]);int xx=x&15,yy=y&15;if(t&1024)xx=15-xx;if(t&2048)yy=15-yy;if(b&&b->pixels[(t&1023)*256+yy*16+xx])return world.owner[l][cell];}return 0;}
+extern "C" __declspec(dllexport) int Desktop_EditorDragBegin(int x,int y){dragOwner=Desktop_EditorOwnerAt(x,y);if(!dragOwner)return 0;dragBase=world;dragOffsetX=dragOffsetY=0;dragCells.clear();dragMouseX=x;dragMouseY=y;dragMinX=256;dragMinY=64;dragMaxX=dragMaxY=0;for(int l=0;l<2;l++)for(int c=0;c<16384;c++)if(world.owner[l][c]==dragOwner){int tx=c&255,ty=c/256;if(world.tiles[l][c]!=65535){dragCells.push_back({l,tx,ty,world.tiles[l][c],world.act[l][c],world.hidden[l][c]});dragMinX=std::min(dragMinX,tx);dragMinY=std::min(dragMinY,ty);dragMaxX=std::max(dragMaxX,tx);dragMaxY=std::max(dragMaxY,ty);}dragBase.tiles[l][c]=65535;dragBase.owner[l][c]=0;}return dragOwner;}
+extern "C" __declspec(dllexport) void Desktop_EditorDragMove(int x,int y){if(!dragOwner)return;int dx=(int)std::lround((x-dragMouseX)/16.0),dy=(int)std::lround((y-dragMouseY)/16.0);dx=std::max(-dragMinX,std::min(255-dragMaxX,dx));dy=std::max(-dragMinY,std::min(63-dragMaxY,dy));if(dx==dragOffsetX&&dy==dragOffsetY)return;editorRevision++;rigsDirty=true;dragOffsetX=dx;dragOffsetY=dy;world=dragBase;for(auto&c:dragCells){int cell=c.x+dx+(c.y+dy)*256;world.tiles[c.layer][cell]=c.tile;world.owner[c.layer][cell]=dragOwner;world.act[c.layer][cell]=c.act;world.hidden[c.layer][cell]=c.hidden;}for(auto&loop:world.loops)if(abs(loop.owner)==dragOwner){loop.x+=dx*16;loop.y+=dy*16;}}
+extern "C" __declspec(dllexport) int Desktop_EditorDragInfo(int*out){if(!dragOwner)return 0;rebuildRigs();auto*r=rigFor(dragOwner);int ox=r?r->ox:0,oy=r?r->oy:0;out[0]=(dragMinX+dragOffsetX)*16+ox;out[1]=(dragMinY+dragOffsetY)*16+oy;out[2]=(dragMaxX+dragOffsetX+1)*16+ox;out[3]=(dragMaxY+dragOffsetY+1)*16+oy;out[4]=r?r->side*(r->inverted?2:1):0;return 1;}
+extern "C" __declspec(dllexport) void Desktop_EditorDragSnap(int side,int edge,int freeY){if(!dragOwner)return;int originX=edge-(side>0?79:1),originY=freeY-(abs(side)==2?0:64);int targetX=(int)std::lround(originX/16.0),targetY=(int)std::lround(originY/16.0);Desktop_EditorDragMove(dragMouseX+(targetX-dragMinX)*16,dragMouseY+(targetY-dragMinY)*16);setPlacement(dragOwner,originX-targetX*16,originY-targetY*16);rigsDirty=true;}
+extern "C" __declspec(dllexport) void Desktop_EditorDragEnd(){dragOwner=0;dragCells.clear();}
+extern "C" __declspec(dllexport) void Desktop_EditorClear(){editorRevision++;rigsDirty=true;rampRigs.clear();memset(rigIndices,0,sizeof(rigIndices));memset(&world,0,sizeof(world));memset(world.tiles,0xFF,sizeof(world.tiles));}
+extern "C" __declspec(dllexport) void*Desktop_EditorData(){return &world;}
+extern "C" __declspec(dllexport) int Desktop_EditorDataSize(){return sizeof(world);}
+extern "C" __declspec(dllexport) int Desktop_EditorLegacyDataSize(){return offsetof(EditorWorld,placements);}
+extern "C" __declspec(dllexport) void Desktop_EditorAlignLast(int ox,int oy){rebuildRigs();if(rigFor(world.nextOwner)){setPlacement(world.nextOwner,ox,oy);rigsDirty=true;}}
+static void trimLegacyRamps(){std::vector<uint16>owners;for(int l=0;l<2;l++)for(int c=0;c<16384;c++)if(world.hidden[l][c]&&world.owner[l][c]&&std::find(owners.begin(),owners.end(),world.owner[l][c])==owners.end())owners.push_back(world.owner[l][c]);for(auto owner:owners){int minx=256,miny=64,maxx=-1,maxy=-1;for(int l=0;l<2;l++)for(int c=0;c<16384;c++)if(world.owner[l][c]==owner&&world.act[l][c]==0&&world.tiles[l][c]!=65535){int id=world.tiles[l][c]&1023;if(id>=380&&id<=385){minx=std::min(minx,c&255);maxx=std::max(maxx,c&255);miny=std::min(miny,c/256);maxy=std::max(maxy,c/256);}}if(maxx-minx!=4||maxy-miny!=3)continue;for(int l=0;l<2;l++)for(int c=0;c<16384;c++)if(world.owner[l][c]==owner){if(world.hidden[l][c]||(c&255)<minx||(c&255)>maxx||c/256<miny||c/256>maxy){world.tiles[l][c]=65535;world.owner[l][c]=0;}world.hidden[l][c]=0;}}}
+extern "C" __declspec(dllexport) void Desktop_EditorRefresh(){editorRevision++;rigsDirty=true;rampRigs.clear();trimLegacyRamps();if(!world.nextOwner){for(int cy=0;cy<64;cy+=8)for(int cx=0;cx<256;cx+=8){uint16 owner=++world.nextOwner;for(int l=0;l<2;l++)for(int y=0;y<8;y++)for(int x=0;x<8;x++)if(world.tiles[l][cx+x+((cy+y)<<8)]!=0xFFFF)world.owner[l][cx+x+((cy+y)<<8)]=owner;}}for(int l=0;l<2;l++)for(int n=0;n<16384;n++)if(world.tiles[l][n]!=0xFFFF){int act=world.act[l][n];if(act==128){loadAct(0);}else if(act>=ACTS||!loadAct(act))world.tiles[l][n]=0xFFFF;}}
+extern "C" __declspec(dllexport) void Desktop_EditorCaption(const char*t,int x,int y){DrawDevString(t,x,y,ALIGN_LEFT,0xFFFFFF);}
+static void drawTile(EditorBank&b,uint16 tile,int x,int y,int clipMin=-99999,int clipMax=99999){if(tile==0xFFFF)return;uint8*source=&b.pixels[(tile&1023)*256];for(int yy=0;yy<16;yy++){int sy=y+yy;if(sy<0||sy>=currentScreen->size.y)continue;for(int xx=0;xx<16;xx++){int sx=x+xx;int px=tile&1024?15-xx:xx,py=tile&2048?15-yy:yy;uint8 color=source[py*16+px];if(color&&sx>=clipMin&&sx<clipMax&&sx>=0&&sx<currentScreen->size.x)currentScreen->frameBuffer[sy*currentScreen->pitch+sx]=b.palette[color];}}}
+extern "C" __declspec(dllexport) void Desktop_EditorRender(int*r){r[0]=currentScreen->size.x;r[1]=currentScreen->size.y;r[2]=r[3]=0;
+    for(int l=0;l<2;l++)for(int y=0;y<std::min(64,(currentScreen->size.y+15)/16);y++)for(int x=0;x<std::min(256,(currentScreen->size.x+15)/16);x++){int cell=x+(y<<8);uint16 t=world.tiles[l][cell];if(t==0xFFFF||world.hidden[l][cell])continue;auto*b=getBank(world.act[l][cell]);if(!b)continue;auto*rig=rigFor(world.owner[l][cell]);int ox=rig?rig->ox:0,oy=rig?rig->oy:0;drawTile(*b,t,x*16+ox,y*16+oy,rig&&rig->side<0?rig->l+ox+1:-99999,rig&&rig->side>0?rig->r+ox-1:99999);r[0]=std::min(r[0],x*16+ox);r[1]=std::min(r[1],y*16+oy);r[2]=std::max(r[2],x*16+ox+16);r[3]=std::max(r[3],y*16+oy+16);}}
+extern "C" __declspec(dllexport) void Desktop_EditorPreview(int id,int x,int y){auto&a=acts[currentAct];if(id<0||id>=(int)a.stamps.size())return;auto&s=a.stamps[id];for(int l=0;l<2;l++)for(int yy=0;yy<s.h;yy++)for(int xx=0;xx<s.w;xx++)if(!(xx==s.highX/16&&yy<s.hiddenRows))drawTile(*getBank(s.bankCode>=0?s.bankCode:currentAct),s.tiles[l][xx+yy*s.w],x+xx*16,y+yy*16,s.ramp<0?x+1:-99999,s.ramp>0?x+s.w*16-1:99999);}
+static bool rampPixel(const RampRig&,int,int,int,TileInfo*);
+extern "C" __declspec(dllexport) int Desktop_RiderArenaFloor(int,int*,int*);
+extern "C" __declspec(dllexport) int Desktop_BossArenaFloor(int,int,int,int,int*,int*);
+extern "C" __declspec(dllexport) int Desktop_EditorFloor(int x,int from,int to,int plane,int*height,int*angle){x=periodicX(x);if(x<0||x>=4096)return 0;int best=0x7FFFFFFF,bestAngle=0,bossHeight,bossAngle;if(Desktop_RiderArenaFloor(x,&bossHeight,&bossAngle)&&bossHeight>=from&&bossHeight<=to){best=bossHeight;bestAngle=bossAngle;}if(Desktop_BossArenaFloor(x,from,to,plane,&bossHeight,&bossAngle)&&bossHeight<best){best=bossHeight;bestAngle=bossAngle;}for(auto&r:rampRigs){if(x<r.l+r.ox||x>=r.r+r.ox)continue;for(int y=std::max(from,r.t+r.oy);y<=std::min(to,r.b+r.oy-1);y++){TileInfo info;if(rampPixel(r,x,y,plane&1,&info)){if((info.floorAngle<64||info.floorAngle>192)&&y<best){best=y;bestAngle=info.floorAngle;}break;}}}
+    for(int l=0;l<2;l++)for(int ty=std::max(0,from/16-1);ty<=std::min(63,to/16+1);ty++){int cell=(x>>4)+(ty<<8);uint16 t=world.tiles[l][cell];if(t==0xFFFF||rigFor(world.owner[l][cell])||!(t&(plane?0x4000:0x1000)))continue;auto*b=getBank(world.act[l][cell]);if(!b)continue;int mask=b->masks[plane&1][t&4095].floorMasks[x&15],a=b->info[plane&1][t&4095].floorAngle,y=ty*16+mask;if(mask!=255&&y>=from&&y<=to&&y<best&&(a<64||a>192)){best=y;bestAngle=a;}}
+    if(best==0x7FFFFFFF)return 0;*height=best;*angle=bestAngle;return 1;}
+// A shifted ramp and the window it joins share Mania's normal sensor collision path.
+static bool rampPixel(const RampRig&r,int x,int y,int plane,TileInfo*info){
+ x-=r.ox;y-=r.oy;if(x<r.l+(r.side<0)||x>=r.r-(r.side>0)||y<r.t||y>=r.b)return false;
+ for(int l=1;l>=0;l--){int cell=(x>>4)+(y>>4)*256;uint16 tile=world.tiles[l][cell];if(world.owner[l][cell]!=r.owner||tile==65535||!(tile&(plane?0x4000:0x1000)))continue;auto*b=getBank(world.act[l][cell]);if(!b)continue;auto&m=b->masks[plane][tile&4095];int floor=m.floorMasks[x&15],roof=m.roofMasks[x&15];if(floor!=255&&roof!=255&&(y&15)>=floor&&(y&15)<=roof){if(info)*info=b->info[plane][tile&4095];return true;}}return false;
+}
+static bool classicPixel(int layer,int px,int py,int plane,TileInfo*info,int*flags){px=periodicX(px);if(px<0||px>=4096||py<0||py>=1024)return false;int cell=(px>>4)+(py>>4)*256;uint16 tile=world.tiles[layer][cell];if(tile==65535||rigFor(world.owner[layer][cell])||!(tile&(plane?0xC000:0x3000)))return false;auto*b=getBank(world.act[layer][cell]);if(!b)return false;auto&m=b->masks[plane][tile&4095];int floor=m.floorMasks[px&15],roof=m.roofMasks[px&15];if(floor==255||roof==255||(py&15)<floor||(py&15)>roof)return false;*info=b->info[plane][tile&4095];*flags|=tile&0xF000;return true;}
+extern "C" __declspec(dllexport) int Desktop_EditorMove(void*player,void*outer,void*inner){
+ auto*e=(Entity*)player;auto*box=(Hitbox*)outer;if(!e||!box||!inner||!e->tileCollisions)return 0;int x=e->position.x>>16,y=e->position.y>>16,originX=((x>>4)-7)*16,originY=((y>>4)-7)*16;
+ struct Saved{CollisionMask masks[2];TileInfo info[2];};static Saved saved[1024];int count=0;bool nearTerrain=false;memset(collisionLayout,255,sizeof(collisionLayout));
+ struct NearRamp{const RampRig*rig;int dx;};struct NearWindow{int index,dx;};static std::vector<NearRamp>nearRamps;static std::vector<NearWindow>nearWindows;nearRamps.clear();nearWindows.clear();
+ int repeats=wrapEnabled&&wrapWidth>0?1:0;for(int repeat=-repeats;repeat<=repeats;repeat++){int dx=repeat*wrapWidth;for(auto&r:rampRigs)if(originX<r.r+r.ox+dx&&originX+240>r.l+r.ox+dx&&originY<r.b+r.oy&&originY+240>r.t+r.oy)nearRamps.push_back({&r,dx});if(e->onGround)for(int n=0;n<windowCount;n++)if(originX<windowRects[n][2]+dx&&originX+240>windowRects[n][0]+dx&&originY<windowRects[n][3]&&originY+240>windowRects[n][1])nearWindows.push_back({n,dx});}
+ auto add=[&](int layer,int cx,int cy,int flags,CollisionMask*m,TileInfo*i){if(count>=1024)return;for(int p=0;p<2;p++){saved[count].masks[p]=collisionMasks[p][count];saved[count].info[p]=tileInfo[p][count];collisionMasks[p][count]=m[p];tileInfo[p][count]=i[p];}collisionLayout[layer][cx+cy*32]=flags|count++;int px=originX+cx*16,py=originY+cy*16,fx=x+(e->velocity.x>>16),fy=y+box->bottom+(e->velocity.y>>16);if(px<=std::max(x,fx)+24&&px+16>=std::min(x,fx)-24&&py<=std::max(y+box->bottom,fy)+24&&py+16>=std::min(y+box->top,fy)-24)nearTerrain=true;};
+ for(int cy=0;cy<15;cy++)for(int cx=0;cx<15;cx++){int px=originX+cx*16,py=originY+cy*16;for(int layer=0;layer<4;layer++){
+  bool classic=layer<2,edge=wrapEnabled&&(px<0||px+16>wrapWidth);
+  if(classic&&!edge){if(px<0||px>=4096||py<0||py>=1024)continue;int cell=(px>>4)+(py>>4)*256;uint16 tile=world.tiles[layer][cell];if(tile==65535||!(tile&0xF000)||rigFor(world.owner[layer][cell]))continue;auto*b=getBank(world.act[layer][cell]);if(!b)continue;CollisionMask m[2]={b->masks[0][tile&4095],b->masks[1][tile&4095]};TileInfo i[2]={b->info[0][tile&4095],b->info[1][tile&4095]};add(layer,cx,cy,tile&0xF000,m,i);continue;}
+  bool eligible=classic;if(layer==2)for(auto&r:nearRamps)if(px<r.rig->r+r.rig->ox+r.dx&&px+16>r.rig->l+r.rig->ox+r.dx&&py<r.rig->b+r.rig->oy&&py+16>r.rig->t+r.rig->oy){eligible=true;break;}if(layer==3)for(auto&w:nearWindows){int*n=windowRects[w.index];if(px<n[2]+w.dx&&px+16>n[0]+w.dx&&py<n[3]&&py+16>n[1]){eligible=true;break;}}if(!eligible)continue;
+  CollisionMask masks[2];TileInfo infos[2];bool any=false;int flags=classic?0:0xF000;memset(masks,255,sizeof(masks));for(int p=0;p<2;p++){bool solid[16][16]={};TileInfo info={0,192,64,128,0};bool angleFound=false;for(int yy=0;yy<16;yy++)for(int xx=0;xx<16;xx++){int sx=px+xx,sy=py+yy;bool occupied=false;TileInfo sample;
+   if(classic){occupied=classicPixel(layer,sx,sy,p,&sample,&flags);if(occupied&&!angleFound&&(sample.floorAngle||sample.roofAngle!=128)){info=sample;angleFound=true;}}
+   else if(layer==2){for(auto&r:nearRamps)if(rampPixel(*r.rig,sx-r.dx,sy,p,&sample)){occupied=true;if(!angleFound&&(r.rig->inverted?sample.roofAngle!=128:sample.floorAngle!=0)){info=sample;angleFound=true;}break;}}
+   else for(auto&w:nearWindows){int*n=windowRects[w.index];if(sx>=n[0]+w.dx&&sx<n[2]+w.dx&&sy>=n[1]&&sy<n[3]){occupied=true;break;}}
+   solid[yy][xx]=occupied;any|=occupied;
+  }for(int a=0;a<16;a++)for(int b=0;b<16;b++){if(solid[b][a]){if(masks[p].floorMasks[a]==255)masks[p].floorMasks[a]=b;masks[p].roofMasks[a]=b;}if(solid[a][b]){if(masks[p].lWallMasks[a]==255)masks[p].lWallMasks[a]=b;masks[p].rWallMasks[a]=b;}}infos[p]=info;}if(any)add(layer,cx,cy,flags,masks,infos);
+ }}
+ if(nearTerrain){auto old0=tileLayers[0],old1=tileLayers[1],old2=tileLayers[2],old3=tileLayers[3];int oldLayers=e->collisionLayers;for(int l=0;l<4;l++){tileLayers[l].layout=collisionLayout[l];tileLayers[l].xsize=tileLayers[l].ysize=32;tileLayers[l].widthShift=5;tileLayers[l].position={originX,originY};}e->collisionLayers=15;ProcessObjectMovement(e,(Hitbox*)outer,(Hitbox*)inner);e->collisionLayers=oldLayers;tileLayers[0]=old0;tileLayers[1]=old1;tileLayers[2]=old2;tileLayers[3]=old3;}
+ for(int n=0;n<count;n++)for(int p=0;p<2;p++){collisionMasks[p][n]=saved[n].masks[p];tileInfo[p][n]=saved[n].info[p];}return nearTerrain?1:0;
+}
+
+extern "C" __declspec(dllexport) const char*Desktop_EditorActFolder(int n){return n>=0&&n<ACTS?acts[n].folder:"";}
+extern "C" __declspec(dllexport) const char*Desktop_EditorActScene(int n){return n>=0&&n<ACTS?acts[n].scene:"";}
+
+// Native LRZ3 arena ramp tiles, held separately from saved editor terrain.
+struct RiderRamp {EditorStamp stamp;int x,y;std::vector<int>floor,angle;};
+static std::vector<RiderRamp> riderRamps;
+static std::vector<std::array<int,3>> riderMonitors;
+static bool riderProfile(EditorStamp&s,EditorBank&b,std::vector<int>&floor,std::vector<int>&angle){
+ floor.assign(s.w*16,-1);angle.assign(s.w*16,0);int valid=0;
+ for(int x=0;x<s.w*16;x++)for(int y=0;y<s.h*16&&floor[x]<0;y++)for(int l=0;l<2;l++){
+  uint16 t=s.tiles[l][(x>>4)+(y>>4)*s.w];if(t==65535)continue;
+  for(int p=0;p<2;p++)if(t&(p?0xC000:0x3000)){int m=b.masks[p][t&4095].floorMasks[x&15],a=b.info[p][t&4095].floorAngle;if(m!=255&&(a<64||a>192)&&y%16>=m){floor[x]=y;angle[x]=a;valid++;break;}}
+ }
+ for(int x=0;x<s.w;x++){
+  int surface=s.h;for(int k=0;k<16;k++)if(floor[x*16+k]>=0)surface=std::min(surface,floor[x*16+k]/16);
+  for(int l=0;l<2;l++)for(int y=0;y<surface;y++)s.tiles[l][x+y*s.w]=65535;
+ }
+ return valid>=s.w*12;
+}
+extern "C" __declspec(dllexport) int Desktop_RiderArenaCreate(int*rects,int count){
+ riderRamps.clear();riderMonitors.clear();if(!rects||!count)return 0;
+ if(!loadAct(23))return 0;auto&a=acts[23];auto layers=readScene(a);const SourceLayer*low=nullptr,*high=nullptr;for(auto&l:layers){if(l.name=="FG Low")low=&l;if(l.name=="FG High")high=&l;}if(!low)return 0;
+ // The native charge triggers sit at 1580/2136, beneath the LRZ3 arena ramps.
+ EditorStamp originals[2]={extract(low,high,96,32,14,17),extract(low,high,122,32,14,17)};
+ for(int side=0;side<2;side++){std::vector<int>f,ang;if(!riderProfile(originals[side],*a.bank,f,ang)){PrintLog(PRINT_NORMAL,"RIDER ramp source unavailable side=%d",side);return 0;}}
+ for(int n=0;n<std::min(count,8);n++){
+  int left=rects[n*4],right=rects[n*4+1],floorY=rects[n*4+2];riderMonitors.push_back({left,right,floorY});
+  for(int side=0;side<2;side++){RiderRamp ramp;ramp.stamp=originals[side];riderProfile(ramp.stamp,*a.bank,ramp.floor,ramp.angle);int base=0;for(int x=side?ramp.stamp.w*16-24:0;x<(side?ramp.stamp.w*16:24);x++)base=std::max(base,ramp.floor[x]);ramp.x=side?right-32-ramp.stamp.w*16:left+32;ramp.y=floorY-base;riderRamps.push_back(std::move(ramp));}
+ }
+ return riderRamps.size();
+}
+extern "C" __declspec(dllexport) int Desktop_RiderArenaFloor(int x,int*height,int*angle){
+ int floor=-1;for(auto&m:riderMonitors)if(x>=m[0]&&x<m[1])floor=m[2];if(floor<0)return 0;*height=floor;*angle=0;
+ for(auto&r:riderRamps){int dx=x-r.x;if(dx>=0&&dx<(int)r.floor.size()&&r.floor[dx]>=0&&r.y+r.floor[dx]<*height){*height=r.y+r.floor[dx];*angle=r.angle[dx];}}
+ return 1;
+}
+extern "C" __declspec(dllexport) void Desktop_RiderArenaRender(int*bounds){
+ bounds[0]=bounds[1]=100000;bounds[2]=bounds[3]=0;if(riderRamps.empty())return;auto&b=*acts[23].bank;
+ for(auto&r:riderRamps){for(int l=0;l<2;l++)for(int y=0;y<r.stamp.h;y++)for(int x=0;x<r.stamp.w;x++)drawTile(b,r.stamp.tiles[l][x+y*r.stamp.w],r.x+x*16,r.y+y*16);bounds[0]=std::min(bounds[0],r.x);bounds[1]=std::min(bounds[1],r.y);bounds[2]=std::max(bounds[2],r.x+r.stamp.w*16);bounds[3]=std::max(bounds[3],r.y+r.stamp.h*16);}
+}
+
+#include "desktop-gunner-engine.inc"
+
+#include "desktop-boss-arena-engine.inc"
+#include "desktop-platform-engine.inc"
+
+extern "C" __declspec(dllexport) void Desktop_RiderArenaComposite(int*bounds,uint32*rgba,uint16*packed,int alpha){
+ bounds[0]=bounds[1]=100000;bounds[2]=bounds[3]=0;if(alpha<=0)return;Desktop_RiderArenaRender(bounds);if(alpha>=255||!rgba||!packed)return;
+ for(auto&r:riderRamps)for(int y=std::max(0,r.y);y<std::min(currentScreen->size.y,r.y+r.stamp.h*16);y++)for(int x=std::max(0,r.x);x<std::min(currentScreen->size.x,r.x+r.stamp.w*16);x++){int n=y*currentScreen->pitch+x;uint16 src=currentScreen->frameBuffer[n];if(src==0xF81F)continue;int red=((src>>11)&31)*255/31*alpha/255,green=((src>>5)&63)*255/63*alpha/255,blue=(src&31)*255/31*alpha/255;uint16 c=(red>>3)<<11|(green>>2)<<5|(blue>>3);currentScreen->frameBuffer[n]=packed[n]=c;rgba[n]=(uint32)alpha<<24|red<<16|green<<8|blue;}
+}

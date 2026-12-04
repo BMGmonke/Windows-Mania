@@ -1,0 +1,33 @@
+SONIC WINDOWS MANIA 1.0 RC3
+
+Private release candidate, based on Desktop Mania v92.
+
+Desktop Mania is now presented as Sonic Windows Mania. This candidate
+brings together the existing desktop gameplay, five-character local play,
+30 boss encounters, stage backgrounds, course building and v91 performance
+improvements. It retains the v92 Big Squeeze masking and Heavy Shinobi ice
+corrections and Mean Bean CPU-buddy visibility behavior.
+
+Visible application labels and Windows executable version information use the
+new project name. Internal DesktopMania.exe, Game.dll, DesktopSettings.ini,
+window class names and environment variables remain compatible with the
+existing implementation and preferences. The included CMD launcher uses the
+new title. The quick guide's outdated four-slot and recovery-ring descriptions
+have been corrected.
+
+This is 1.0.0-rc.3, not a declaration that final testing is complete. A final
+1.0 public release still needs creator-supplied artwork, gameplay media, a
+complete package/privacy/attribution audit and the remaining playtesting.
+The creator-supplied app icon is embedded at seven Windows icon sizes and is used by the tray and application windows. No generated artwork was used.
+
+See README.txt and INSTALL.txt to start. Retail Sonic Mania game data is
+required and is not included.
+
+RC3 FIX
+
+Characters can run or walk off either edge of windows and dummy tabs without
+being held inside the window bounds. Window carrying continues to follow the
+window displacement while preserving the character's horizontal movement.
+Verified 20 edge crossings across five characters, window/selection surfaces
+and both directions; four native-player crossings on real ordinary and dummy
+windows; and the existing moving-window attachment and jump-release fixtures.

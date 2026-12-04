@@ -1,0 +1,51 @@
+SONIC WINDOWS MANIA TROUBLESHOOTING
+
+DOES NOT START
+
+Extract the ZIP completely. Check that DesktopMania.exe and Game.dll are in
+the same folder. Confirm that this is 64-bit Windows and Sonic Mania is locally
+installed. Check startup-log.txt and log.txt if they were generated. Follow
+INSTALL.txt to set dataFile if Steam detection cannot find the game data.
+If Windows or antivirus reports a detection, record the message and detected
+file. Include that information in a report; do not disable protection as a
+routine installation step.
+
+SLOW GAMEPLAY OR AUDIO STUTTER
+
+Compare ordinary desktop play against the encounter that stutters. Test once
+with animated backgrounds disabled, and once without recording software, to
+help isolate the workload. Note your display count, resolution, controllers
+and number of characters. Performance depends on these settings; no minimum
+hardware requirement has been established yet.
+
+CRASHES OR FREEZES
+
+Tell us whether the whole application closed, or characters stopped while
+music/backgrounds continued. Note the boss, recent controller connections,
+number of players, and approximate session length. A short recording helps.
+
+BACKGROUND DISAPPEARS
+
+Report the act, whether automatic rotation was enabled, the number of displays,
+and how long the session had been running. Include background-health.log and
+background-events.log if present, after removing private information.
+
+BUG REPORT TEMPLATE
+
+Version:
+Windows version:
+CPU / GPU / RAM:
+Display count, resolutions and scaling percentages:
+Controller models and USB/Bluetooth connections:
+Number of human and CPU characters:
+Boss or background:
+Steps to reproduce:
+Expected result:
+Actual result:
+Session length before the problem:
+Does it happen without backgrounds or recording software?:
+Optional recording and relevant log excerpt:
+
+Before sharing files or footage, remove real names, home-folder paths, email
+addresses, desktop notifications and other personal information. Do not attach
+Data.rsdk, Steam credentials or other retail game data.

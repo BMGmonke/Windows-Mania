@@ -1,0 +1,56 @@
+SONIC WINDOWS MANIA INSTALLATION AND UPDATES
+
+REQUIREMENTS
+
+- A 64-bit Windows computer.
+- Your own installed copy of Sonic Mania. Steam installation detection is the
+  documented setup path for this release.
+- Permission to read the game data and write settings in Sonic Windows Mania's folder.
+- Controllers for additional human players, if desired.
+
+INSTALL
+
+Download the application ZIP attached to the project's GitHub release when it
+becomes available. Extract all files into a new folder, then launch
+DesktopMania.exe or Start Sonic Windows Mania.cmd. Game.dll is required beside the EXE.
+No separate Python or compiler installation is needed to use the prebuilt app.
+
+STEAM DETECTION
+
+The launcher searches Steam libraries for Sonic Mania/Data.rsdk. Install the
+game first. Moving Sonic Windows Mania to another computer does not move the game
+data with it; that computer needs its own local Sonic Mania installation.
+
+If automatic detection fails, close Sonic Windows Mania, open its Settings.ini in a
+text editor, and set dataFile under [Game] to the actual Data.rsdk file path:
+
+[Game]
+dataFile=C:\Program Files (x86)\Steam\steamapps\common\Sonic Mania\Data.rsdk
+
+That is an example path. A different Steam library drive needs its own path.
+Keep the rest of Settings.ini intact. Retail Data.rsdk is not distributed here.
+
+FIRST RUN
+
+Press Enter, Space or controller Start at the title screen, or click Sonic or
+the emblem. Right-click a character or the stats to configure the game.
+Backgrounds and music can be enabled through the visual and sound settings.
+Use F8 if keyboard gameplay control is disabled. Ctrl+Alt+F12 exits the app.
+
+UPDATE
+
+Close the old version. Extract the new version into a fresh folder. Copy only
+DesktopSettings.ini from the old folder if you want to retain your preferences.
+Keep any layouts you saved separately. Test the new version before deleting
+the old one. Do not copy the old EXE or Game.dll over the new version.
+
+RESET PREFERENCES
+
+Close the app and rename DesktopSettings.ini to DesktopSettings.backup.ini.
+Restart to generate default preferences. Keep the backup until you are happy
+with the reset.
+
+REMOVE
+
+Close Sonic Windows Mania and delete its extracted application folder when no longer
+needed. Keep saved layouts and preferences if you want to reuse them later.

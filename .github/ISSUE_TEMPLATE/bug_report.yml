@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a reproducible problem with Sonic Windows Mania.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Please remove private information from logs and recordings. Do not attach Data.rsdk, credentials or other retail game data."
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      placeholder: 1.0.0-rc.3
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Computer and display setup
+      description: Windows version, CPU, GPU, RAM, display resolutions and scaling.
+    validations:
+      required: true
+  - type: textarea
+    id: players
+    attributes:
+      label: Characters and controllers
+      description: Human/CPU characters, controller models, USB or Bluetooth, and affected boss or background.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Additional details
+      description: Session length, relevant log excerpts or a short recording. For a freeze, did music/backgrounds continue, or did the whole app close?

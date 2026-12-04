@@ -1,9 +1,9 @@
-# Retail game data and machine-specific settings
+# Retail data and machine settings
 Data.rsdk
 **/Data.rsdk
 Settings.ini
 DesktopSettings.ini
-# Build products and diagnostics
+# Build products and local diagnostics
 Source/build/
 build/
 *.exe
@@ -16,7 +16,7 @@ build/
 *.zip
 *.mov
 *.mp4
-# Local editor and OS files
+# Editor and OS files
 .vs/
 .vscode/
 Thumbs.db
