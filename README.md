@@ -17,8 +17,7 @@ included in application downloads.
 
 - Play as Sonic, Tails, Knuckles, Mighty or Ray.
 - Run and jump on desktop windows, or create movable dummy windows as platforms.
-- Add CPU buddies and opponents, with local multiplayer for up to five human
-  characters, subject to encounter-specific rules.
+- Add CPU buddies and opponents, with local multiplayer for up to five players.
 - Play 30 boss encounters, individually or in normal, hard and random boss rush.
 - Place items, enemies, platforms, terrain, ramps and loops.
 - Use animated stage backgrounds, scrolling options and music from your own game data.
@@ -26,8 +25,8 @@ included in application downloads.
 
 ## Download and install
 
-**Public release in preparation.** The current private candidate is
-**1.0.0-rc.3**. The gameplay showcase will be linked here for the public release.
+**Version 1.0 is being prepared for release.** The gameplay showcase will be linked
+here for the public release.
 
 When a release is available:
 
@@ -71,17 +70,17 @@ background, item-spawning and building options.
 The captures below show the application running on a real Windows desktop.
 Visible folders, Steam and other application windows are part of that demonstration.
 
-### Window platforming
+### Sonic and Tails on desktop tabs
 
-![Sonic and Tails using desktop windows as platforms](assets/screenshots/window-platforming.png)
+![Sonic and Tails on desktop tabs](assets/screenshots/window-platforming.png)
 
-### Five-character play
+### Five-player local multiplayer
 
-![Sonic, Tails, Knuckles, Mighty and Ray with separate stats](assets/screenshots/five-character-play.png)
+![Five players as Sonic, Tails, Knuckles, Mighty and Ray with separate stats](assets/screenshots/five-character-play.png)
 
-### Heavy King battle
+### Five-player boss fight
 
-![Five characters sharing the Heavy King arena](assets/screenshots/heavy-king-battle.png)
+![Five players taking on Heavy King](assets/screenshots/heavy-king-battle.png)
 
 ### Phantom Egg battle
 
@@ -95,25 +94,10 @@ Visible folders, Steam and other application windows are part of that demonstrat
 
 ![The Mania title emblem displayed over the desktop wallpaper](assets/screenshots/title-screen.png)
 
-## Compatibility and current status
-
-The supplied build targets **64-bit Windows**. This build does not support macOS
-or Linux. Automatic game-data detection is documented for local Steam installs.
-Minimum hardware requirements and guaranteed frame rates have not been established.
-
-The release candidate retains the v92 gameplay baseline and performance work,
-with new branding, the creator-supplied application icon and a fix allowing
-characters to run off window edges while still following windows when moved.
-
-Targeted regression fixtures passed, including native movement on real dummy
-and ordinary windows. The v92 baseline also passed all 30 boss startup checks.
-These checks do not replace complete boss playthroughs, broader hardware testing
-or multi-hour sessions. See [known issues and testing status](docs/KNOWN-ISSUES.md).
-
 ## Report a problem
 
 Use the repository's bug-report form. Include the version, Windows version,
-display setup, controllers, number of characters, affected encounter and steps
+display setup, controllers, number of players, affected encounter and steps
 to reproduce. Say whether the app closed or gameplay froze while audio continued.
 
 See [troubleshooting](docs/TROUBLESHOOTING.txt). Review logs and recordings for
