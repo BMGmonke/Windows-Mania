@@ -27,5 +27,5 @@ This project is not affiliated with or endorsed by SEGA.
 SHA256 for `WindowsMania-1.0-win64.zip`:
 
 ```text
-08df015430fb93cc4ad4a640fddb86bbeef232e553be874dbf10227755effa64
+12fddf9a99f3d1d0802a0d676ff4e84e616db39c023f79f74796a63974a400ac
 ```
