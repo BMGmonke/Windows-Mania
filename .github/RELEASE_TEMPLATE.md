@@ -1,31 +1,17 @@
-# Sonic Windows Mania 1.0
+# Sonic Windows Mania <version>
 
-An unofficial Windows desktop fan game by **DesktopDash**.
+## New features
 
-[Watch the gameplay showcase](https://youtu.be/lHt4wFXbRSA)
+- Describe the additions in this update.
 
-Run across desktop windows, add buddies and rivals, build courses with terrain,
-ramps and loops, and play 30 adapted boss encounters. Local multiplayer supports
-up to five players, subject to encounter-specific rules.
+## Fixes and improvements
 
-## Download and start
+- Describe the fixes in this update.
 
-1. Install your own Sonic Mania copy locally through Steam on 64-bit Windows.
-2. Download **WindowsMania-1.0-win64.zip** and extract all files into a fresh folder.
-3. Launch **DesktopMania.exe** or **Start Windows Mania.cmd**.
-4. The launcher searches local Steam libraries for **Data.rsdk**.
-5. Right-click a character or the Mania stats for settings and controls.
+## Download and update
 
-Download the application ZIP, not GitHub's automatic Source code archives.
-See the repository's installation guide for manual data-path setup.
+Download the attached Windows application ZIP and extract it into a fresh folder. Launch **Windows Mania.exe** or **Start Windows Mania.cmd**. Copy only **DesktopSettings.ini** from your previous installation to retain your preferences.
 
-**A legitimate Sonic Mania installation is required. Retail game data is not included.**
-This project is not affiliated with or endorsed by SEGA.
+**If this update seems unstable on your computer, try an [older release](https://github.com/DesktopDash/Windows-Mania/releases).** Keep your previous installation until you are happy with the update.
 
-## Verify the download
-
-SHA256 for `WindowsMania-1.0-win64.zip`:
-
-```text
-12fddf9a99f3d1d0802a0d676ff4e84e616db39c023f79f74796a63974a400ac
-```
+A legitimate local Sonic Mania installation on 64-bit Windows is required. Retail game data is not included.

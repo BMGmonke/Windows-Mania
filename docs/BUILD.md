@@ -1,7 +1,7 @@
 # Build Sonic Windows Mania
 
 The source package contains the desktop adapters and patches used by version
-1.0. Retail Sonic Mania data is required separately to run it.
+1.1. Retail Sonic Mania data is required separately to run it.
 
 ## Tools
 
@@ -22,7 +22,7 @@ Replace the example Zig path with your installed compiler. The script clones
 `RSDKModding/Sonic-Mania-Decompilation` and checks out revision
 `9dc699428420d752af9767bdb13f585ee0881bc0`, including its pinned submodules.
 It applies the game and engine patches, copies the desktop adapters and builds
-`Source/build/artifacts/DesktopMania.exe` and `Game.dll`.
+`Source/build/artifacts/Windows Mania.exe` and `Game.dll`.
 
 The script uses optimized compilation, omits linker debug records, maps diagnostic
 source paths to neutral paths and builds with `RETRO_DISABLE_PLUS=1`.

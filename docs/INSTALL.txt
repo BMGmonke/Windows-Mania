@@ -10,9 +10,8 @@ REQUIREMENTS
 
 INSTALL
 
-Download the application ZIP attached to the project's GitHub release when it
-becomes available. Extract all files into a new folder, then launch
-DesktopMania.exe or Start Windows Mania.cmd. Game.dll is required beside the EXE.
+Download the application ZIP attached to the project's GitHub release. Extract all files into a new folder, then launch
+Windows Mania.exe or Start Windows Mania.cmd. Game.dll is required beside the EXE.
 No separate Python or compiler installation is needed to use the prebuilt app.
 
 STEAM DETECTION
@@ -54,3 +53,7 @@ REMOVE
 
 Close Sonic Windows Mania and delete its extracted application folder when no longer
 needed. Keep saved layouts and preferences if you want to reuse them later.
+
+If this update seems unstable on your computer, try an older release:
+https://github.com/DesktopDash/Windows-Mania/releases
+Keep your previous installation until you are happy with the update.

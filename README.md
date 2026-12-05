@@ -22,12 +22,13 @@ included in application downloads.
 - Add CPU buddies and opponents, with local multiplayer for up to five players.
 - Play 30 boss encounters, individually or in normal, hard and random boss rush.
 - Place items, enemies, platforms, terrain, ramps and loops.
+- Spawn random items, monitors and rings with custom batch sizes and timing.
 - Use animated stage backgrounds, scrolling options and music from your own game data.
 - Customize abilities, behavior, controls and presentation from the right-click menu.
 
 ## Download and install
 
-**[Download Version 1.0 for Windows](https://github.com/DesktopDash/Windows-Mania/releases/download/v1.0/WindowsMania-1.0-win64.zip)** · [Release notes and checksum](https://github.com/DesktopDash/Windows-Mania/releases/tag/v1.0)
+**[Download Version 1.1 for Windows](https://github.com/DesktopDash/Windows-Mania/releases/download/v1.1/WindowsMania-1.1-win64.zip)** · [Release notes and checksum](https://github.com/DesktopDash/Windows-Mania/releases/tag/v1.1)
 
 To get started:
 
@@ -35,15 +36,16 @@ To get started:
 2. Open this repository's **Releases** section and download its attached Windows
    application ZIP. GitHub's automatic “Source code” archives are for development.
 3. Extract the entire ZIP into a new folder. Do not run the EXE from inside the ZIP.
-4. Launch **DesktopMania.exe** or **Start Windows Mania.cmd**. Keep
+4. Launch **Windows Mania.exe** or **Start Windows Mania.cmd**. Keep
    **Game.dll** and the other supplied files beside the EXE.
 5. The launcher searches Steam libraries for your local **Data.rsdk**.
 6. At the title screen, press **Enter**, **Space** or controller **Start**, or
    click Sonic or the emblem.
 7. Right-click a character or the Mania stats to open the settings menu.
 
-The internal executable and settings filenames retain their original names for
-compatibility. You do not need Python or a compiler to run a prebuilt release.
+You do not need Python or a compiler to run a prebuilt release.
+
+If an update seems unstable on your computer, try an [older release](https://github.com/DesktopDash/Windows-Mania/releases). Keep your previous installation until you are happy with the update.
 
 See [installation and updates](docs/INSTALL.txt) for manual data-path setup,
 preference migration and resetting settings. Do not upload or share Data.rsdk.
@@ -76,7 +78,7 @@ Click a character or placed item to focus the game before using keyboard control
 Press **X** to enter or leave debug mode. Use the **arrow keys** to move the
 placement preview, **A** for the next item, **D** for the previous item, and
 **S** to cycle its variants. Press **Space** or **Z** to place the selected item.
-Hold A, S or D for a second to cycle faster. Items can also be selected through
+Captions identify the selected item and variant. Hold A, S or D for a second to cycle faster. Items can also be selected through
 the right-click menu's **Spawn at mouse (Mania debug objects)** submenu.
 
 ### Level builder
@@ -99,6 +101,19 @@ Use **Level building > Level builder** in the right-click menu to save, load or
 clear layouts and toggle ramp snapping to windows. **Simple level builder**
 provides ready-made terrain, ramps and loops. Layout saves contain builder
 terrain; ordinary debug-spawned items are not included.
+
+### Random spawns
+
+Open **Random spawns** from the main right-click menu. Configure items, monitors
+and rings separately, with item selection, batch sizes and repeat intervals
+starting at **0.1 seconds**.
+
+### Opponents
+
+The main **Opponents** menu includes spawning, controller control, cooperation,
+S monitors and respawn settings. Choose whether opponents remain when you die,
+despawn, or finish their battle before you return. By default, you respawn normally
+and opponents remain.
 
 ## Screenshots
 

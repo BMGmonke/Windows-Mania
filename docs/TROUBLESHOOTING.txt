@@ -2,7 +2,7 @@ SONIC WINDOWS MANIA TROUBLESHOOTING
 
 DOES NOT START
 
-Extract the ZIP completely. Check that DesktopMania.exe and Game.dll are in
+Extract the ZIP completely. Check that Windows Mania.exe and Game.dll are in
 the same folder. Confirm that this is 64-bit Windows and Sonic Mania is locally
 installed. Check startup-log.txt and log.txt if they were generated. Follow
 INSTALL.txt to set dataFile if Steam detection cannot find the game data.

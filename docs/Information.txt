@@ -1,0 +1,65 @@
+SONIC WINDOWS MANIA 1.1 PREVIEW 3
+
+DESKTOP PLAY
+Right-click a character or Mania stats to open settings. Click a character or placed item to focus keyboard controls; click another app to release focus. Gameplay continues while you use other apps.
+
+Windows, the visible taskbar, desktop context menus and the desktop selection rectangle can act as surfaces. Drag characters and supported objects with the mouse. Spawn dummy tab creates a movable, resizable window; right-click its title bar to change its color.
+
+MULTIPLAYER AND OPPONENTS
+Up to five players can join. Enable the buddy's controller option or press an action button on a controller to take over a spawned opponent. Each controller controls one character; controlled characters have separate Mania stats.
+
+CPU buddies follow you and can hit opponents. Opponents can fight other characters. Controlled buddies have unlimited lives; controlled opponents have one life. Neither teleports back automatically while controlled. Cooperation, S monitor and opponent respawn options are available in the menu. The main Opponents menu groups spawning, removal, controller and cooperation settings. Its When player dies options let you respawn normally while opponents remain (initial setting), wait for the battle to finish, or despawn opponents when player one dies.
+
+BOSSES AND BOSS RUSH
+Choose a boss from the zone categories in the right-click menu. Some desktop encounters begin when you step onto their starter platform; window encounters transport players automatically. Middle-click a boss to remove it and end an active rush.
+
+Normal and hard boss rush follow act order. Random boss rush selects five encounters. Normal and random rush give each player three rings at the start and between bosses. Hard rush starts with one ring and provides no recovery rings.
+
+With multiple controlled players, a fight continues while anyone is alive. Fallen cooperative teammates return between bosses. Controlled-opponent cooperation, S monitor and respawn options are available in the multiplayer settings. Completing a rush returns characters from super form and plays their victory animations.
+
+ITEMS AND BUILDING
+Use Debug mode for items, enemies and platforms. Captions beneath the preview identify the selected item and variant. Level building offers terrain from the game's acts; Simple level builder provides ready-made pieces, ramps and loops. Enable Snap ramps to windows to connect ramps to window surfaces.
+
+Save, load, undo and clear terrain through Level building > Level builder. Layout saves include builder terrain, not ordinary debug items. Activated checkpoints set each character's respawn position until removed.
+
+SOUND, BACKGROUNDS AND SETTINGS
+Sound settings controls music, effects, mute and intro/exit audio. Visual settings controls animated backgrounds, stage rotation, scroll speed and startup animations. Background scrolling can follow player movement or run automatically.
+
+Abilities and Behavior contain movement, window interaction, auto run and random spawn options. Random spawns in the main menu opens a configuration window for each mode. Choose item types, an item count, and an optional repeat interval (minimum 0.1 seconds). Create now spawns one batch; Apply saves without closing; Stop cancels spawning for that mode; OK saves and closes. Stop all random spawns stops every mode. Preferences save automatically. Pause in the main menu pauses gameplay. Information.txt is also included in the application folder.
+
+QUICK CONTROLS
+Arrows: move / look / crouch
+Space: jump; Down + Space: spin dash
+V: super form when enabled and eligible
+Controller top face button (Xbox Y / Switch X): super form
+R: reset the main character
+F8: toggle keyboard control
+Ctrl+Alt+F12: exit
+
+Mouse drag: pick up characters or supported objects
+Right-click a character or stats: settings
+Middle-click an item, terrain piece or boss: remove
+
+X: enter / leave item debug mode
+Debug arrows: move the placement preview
+Debug A / D: next / previous item
+Debug S: cycle variants
+Debug Space or Z: place
+
+E: enter / leave level builder
+Builder arrows: move the placement preview
+Builder L / P: next / previous act
+Builder A: cycle categories
+Builder S / D: next / previous piece
+Builder Space or Z: place
+Builder Backspace: erase at the preview
+Builder U: undo terrain edit
+Hold A, S or D for one second to cycle faster.
+
+CREDITS
+Project direction, release artwork and gameplay recordings: DesktopDash.
+Inspired by the original Sonic WindowsZone desktop toy.
+Sonic Mania characters, artwork and audio belong to their original creators and use your local game data. Sonic Windows Mania is an unofficial fan project, not affiliated with or endorsed by SEGA.
+Native game/engine decompilation: Rubberduckycooly, RMGRich and contributors.
+Infinity HUD icon: Icons8 - https://icons8.com
+See CREDITS.txt and LICENSES.md for full credits and license information.
