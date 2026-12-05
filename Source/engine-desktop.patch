@@ -423,7 +423,7 @@ index cb1913f..dddd382 100644
  bool32 LoadVideo(const char *filename, double startDelay, bool32 (*skipCallback)());
  void ProcessVideo();
 diff --git a/RSDKv5/RSDK/Scene/Object.cpp b/RSDKv5/RSDK/Scene/Object.cpp
-index 95a89de..73a3e77 100644
+index 95a89de..049b58a 100644
 --- a/RSDKv5/RSDK/Scene/Object.cpp
 +++ b/RSDKv5/RSDK/Scene/Object.cpp
 @@ -1,6 +1,8 @@
@@ -506,6 +506,17 @@ index 95a89de..73a3e77 100644
                                  objectClassList[stageObjectIDs[sceneInfo.entity->classID]].draw();
  
  #if RETRO_VER_EGS || RETRO_USE_DUMMY_ACHIEVEMENTS
+@@ -1097,8 +1100,8 @@ Entity *RSDK::CreateEntity(uint16 classID, void *data, int32 x, int32 y)
+ 
+     int32 permCnt = 0, loopCnt = 0;
+     while (entity->classID) {
+-        // after 16 loops, the game says fuck it and will start overwriting non-temp objects
+-        if (!entity->isPermanent && loopCnt >= 16)
++        // Search the entire temporary pool before considering slot reuse.
++        if (!entity->isPermanent && loopCnt >= TEMPENTITY_COUNT)
+             break;
+ 
+         if (entity->isPermanent)
 @@ -1241,3 +1244,5 @@ void RSDK::ClearStageObjects()
          }
      }
@@ -638,3 +649,16 @@ index 6557110..215d697 100644
 -}
 \ No newline at end of file
 +}
+diff --git a/RSDKv5/RSDK/Scene/Object.hpp b/RSDKv5/RSDK/Scene/Object.hpp
+index 5071782..3f70e3b 100644
+--- a/RSDKv5/RSDK/Scene/Object.hpp
++++ b/RSDKv5/RSDK/Scene/Object.hpp
+@@ -14,7 +14,7 @@ namespace RSDK
+ 
+ // 0x800 scene objects, 0x40 reserved ones, and 0x100 spare slots for creation
+ #define RESERVE_ENTITY_COUNT (0x40)
+-#define TEMPENTITY_COUNT     (0x100)
++#define TEMPENTITY_COUNT     (0x2000)
+ #define SCENEENTITY_COUNT    (0x800)
+ #define ENTITY_COUNT         (RESERVE_ENTITY_COUNT + SCENEENTITY_COUNT + TEMPENTITY_COUNT)
+ #define TEMPENTITY_START     (ENTITY_COUNT - TEMPENTITY_COUNT)

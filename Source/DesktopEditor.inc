@@ -24,6 +24,7 @@ static void editorToggle(void){
     else{if(!DebugMode->debugActive)toggleDebug();editorMode=1;}
 }
 static int editorProp(int category,int variant,int x,int y){
+    if(!desktopSpawnAllowed())return -1;
     Entity*save=SceneInfo->entity,*created=NULL;
     if(category==3 && Bridge){EntityBridge*b=CREATE_ENTITY(Bridge,NULL,fixed(x),fixed(y));b->length=4*(variant%4+1)-1;SceneInfo->entity=(Entity*)b;Bridge_Create(NULL);created=(Entity*)b;}
     else if(category==4 && Decoration){EntityDecoration*d=CREATE_ENTITY(Decoration,NULL,fixed(x),fixed(y));d->type=editorDecorationStyles[variant%editorDecorations].animation;SceneInfo->entity=(Entity*)d;Decoration_Create(NULL);RSDK.SetSpriteAnimation(Decoration->aniFrames,d->type,&d->animator,true,editorDecorationStyles[variant%editorDecorations].frame);d->animator.speed=0;created=(Entity*)d;}

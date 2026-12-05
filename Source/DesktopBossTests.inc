@@ -109,7 +109,7 @@ static int diveFixture(void){
  setBuddy(1);buddyManual=1;resetPlayer();startBoss(22,0);p=player();EntityPlayer*p2=RSDK_GET_ENTITY(1,Player);p->rings=37;p2->rings=23;diveActivate();int coop=diveCrew[0].riding&&diveCrew[1].riding&&Desktop_ScrewPlayer(RSDK_GET_ENTITY(diveShips[1],ScrewMobile))==p2;p->stateInput=p2->stateInput=StateMachine_None;p2->left=true;int start2=RSDK_GET_ENTITY(diveShips[1],ScrewMobile)->position.x;for(int t=0;t<100;t++)diveTestStep();coop&=RSDK_GET_ENTITY(diveShips[1],ScrewMobile)->visible&&p2->position.x<start2;removeBosses();coop&=p->rings==37&&p2->rings==23&&p->interaction&&p2->interaction;setBuddy(0);
  SceneInfo->entity=save;SceneInfo->entitySlot=saveSlot;resetPlayer();char line[420];snprintf(line,sizeof(line),"DIVETEST jumpBoards=%d swim=%d steering=%d walls=%d whirlpool=%d bombs=%d depthCharge=%d ringLoss=%d fourHits=%d defeat=%d fullExit=%d restore=%d waterScoped=%d sounds=%d palette=%d drag=%d coop=%d cleanup=%d",boarded,swimming,steer,walls,vortex,bombs,clears,ringLoss,hits==4,defeat,exit&&!early,restore,scoped,sounds,colors,drag,coop,clean);logLine(line);return 1;
 }
-static int randomOpponentKind(int);
+static int randomOpponentKind(double);
 static int randomSurfacePoint(int,int*,int*,int*,int);
 static int randomSurfaceSpringFlip;
 static void changeDesktopCharacter(int);

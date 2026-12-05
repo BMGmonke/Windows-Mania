@@ -24,10 +24,10 @@ index 7b8a2a8..ed46737 100644
 \ No newline at end of file
 +#endif
 diff --git a/SonicMania/GameLink.h b/SonicMania/GameLink.h
-index 9a263de..09d35bd 100644
+index 9a263de9..3ffaaaf0 100644
 --- a/SonicMania/GameLink.h
 +++ b/SonicMania/GameLink.h
-@@ -59,7 +59,9 @@ typedef uint32 color;
+@@ -59,12 +59,14 @@ typedef uint32 color;
  #endif
  #endif
  
@@ -38,6 +38,12 @@ index 9a263de..09d35bd 100644
  #define CAMERA_COUNT (4)
  
  // 0x800 scene objects, 0x40 reserved ones, and 0x100 spare slots for creation
+ #define RESERVE_ENTITY_COUNT (0x40)
+-#define TEMPENTITY_COUNT     (0x100)
++#define TEMPENTITY_COUNT     (0x2000)
+ #define SCENEENTITY_COUNT    (0x800)
+ #define ENTITY_COUNT         (RESERVE_ENTITY_COUNT + SCENEENTITY_COUNT + TEMPENTITY_COUNT)
+ #define TEMPENTITY_START     (ENTITY_COUNT - TEMPENTITY_COUNT)
 diff --git a/SonicMania/Objects/AIZ/AIZRockPile.c b/SonicMania/Objects/AIZ/AIZRockPile.c
 index 5c4517f..cf6dbe9 100644
 --- a/SonicMania/Objects/AIZ/AIZRockPile.c

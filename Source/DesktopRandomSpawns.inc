@@ -3,9 +3,9 @@ static uint64_t spawnRandomState;
 static uint32_t spawnRandomBits(void){if(!spawnRandomState){LARGE_INTEGER t;QueryPerformanceCounter(&t);uint64_t seed=0;HMODULE lib=GetModuleHandleA("advapi32.dll");if(!lib)lib=LoadLibraryA("advapi32.dll");BOOLEAN(WINAPI*entropy)(PVOID,ULONG)=lib?(void*)GetProcAddress(lib,"SystemFunction036"):NULL;if(!entropy||!entropy(&seed,sizeof(seed)))seed=(uint64_t)t.QuadPart^((uint64_t)GetCurrentProcessId()<<32)^GetTickCount64();spawnRandomState=seed|1;}uint64_t old=spawnRandomState;spawnRandomState=old*6364136223846793005ULL+1442695040888963407ULL;uint32_t bits=(uint32_t)(((old>>18)^old)>>27),rot=(uint32_t)(old>>59);return(bits>>rot)|(bits<<((-rot)&31));}
 static int spawnChoice(int bound){if(bound<=1)return 0;uint32_t b=bound,threshold=(0U-b)%b,r;do{r=spawnRandomBits();}while(r<threshold);return r%b;}
 static int spawnRange(int lo,int hi){return lo+spawnChoice(MAX(1,hi-lo));}
-static ULONGLONG nextSpawnDeadline(ULONGLONG old,ULONGLONG now,int seconds){ULONGLONG interval=(ULONGLONG)seconds*1000;return old&&old+interval>now?old+interval:now+interval;}
+static ULONGLONG nextSpawnDeadline(ULONGLONG old,ULONGLONG now,double seconds){ULONGLONG interval=(ULONGLONG)MAX(100.0,round(seconds*1000.0));return old&&old+interval>now?old+interval:now+interval;}
 // Independent random modes. Locations are chosen from a run/jump connectivity graph.
-static int randomMonitorSeconds,randomRingSeconds,randomMonitorPaused;
+static double randomMonitorSeconds,randomRingSeconds;static int randomMonitorPaused;
 static ULONGLONG randomMonitorDeadline,randomRingDeadline,brokenMonitorAt[ENTITY_COUNT];
 typedef struct{int x,y,angle,window,reached;} SpawnGround;
 static SpawnGround spawnGrounds[1600];static int spawnGroundCount,testSpawnGroundFilter=-100;
@@ -75,25 +75,38 @@ static int spawnOverlaps(int x,int y,int half){
     return 0;
 }
 static int closedMonitorCount(void){int count=0;if(ItemBox){foreach_active(ItemBox,m){int x=m->position.x>>16,y=m->position.y>>16;if(closedMonitor(m)&&m->visible&&x>=-16&&x<worldW+16&&y>=-16&&y<worldH+16)count++;}}return count;}
+static EntityItemBox*createDesktopMonitor(int type,int x,int y){
+ // Like Mania's debug spawner, initialize the shell before selecting its contents.
+ // Passing swap/random as Create data clears the entity in normal game mode.
+ EntityItemBox*m=CREATE_ENTITY(ItemBox,NULL,fixed(x),fixed(y));
+ m->type=type;m->contentsAnimator.frameID=type;m->active=ACTIVE_NORMAL;
+ return m;
+}
 static int randomGroundSpawn(int monitor){
-    reachableSpawnGrounds();int candidates[1600],count=0;for(int n=0;n<spawnGroundCount;n++)if(spawnGrounds[n].reached&&(!testMode||testSpawnGroundFilter==-100||spawnGrounds[n].window==testSpawnGroundFilter))candidates[count++]=n;if(!count)return 0;
+    if(!desktopSpawnAllowed())return 0;
+    static int graphFrame=-1;if(graphFrame!=frames){reachableSpawnGrounds();graphFrame=frames;}int candidates[1600],count=0;for(int n=0;n<spawnGroundCount;n++)if(spawnGrounds[n].reached&&(!testMode||testSpawnGroundFilter==-100||spawnGrounds[n].window==testSpawnGroundFilter))candidates[count++]=n;if(!count)return 0;
     int maxRise=MAX(0,(int)((player()->jumpStrength/(double)65536)*(player()->jumpStrength/(double)65536)/(2*MAX(0.05,player()->gravityStrength/(double)65536))));
     for(int attempt=0;attempt<160;attempt++){SpawnGround*g=&spawnGrounds[candidates[spawnChoice(count)]];int x=g->x+spawnRange(-7,8),y=g->y-(monitor?16:24+spawnChoice(maxRise+1));
         if(!monitor&&y<g->y-36&&!openSpawnPoint(x,g->y-2,g->y-y+4,8))continue;
         if(monitor&&(!spawnSupportedAt(x-14,g->y)||!spawnSupportedAt(x+14,g->y)))continue;
         if(!openSpawnPoint(x,y+(monitor?16:8),monitor?32:16,monitor?16:8)||spawnOverlaps(x,y,monitor?16:8))continue;
-        if(monitor){int type=spawnChoice(ITEMBOX_COUNT);if(type==ITEMBOX_SUPER&&!bossAllowsAutoSuper())type=ITEMBOX_RING;EntityItemBox*m=CREATE_ENTITY(ItemBox,INT_TO_VOID(type),fixed(x),fixed(y));m->active=ACTIVE_NORMAL;}
+        if(monitor){int types[ITEMBOX_COUNT],typesCount=0;for(int n=0;n<ITEMBOX_COUNT;n++)if(!randomMonitorExcluded[n])types[typesCount++]=n;if(!typesCount)return 0;int type=types[spawnChoice(typesCount)];if(type==ITEMBOX_SUPER&&!bossAllowsAutoSuper())type=ITEMBOX_RING;createDesktopMonitor(type,x,y);}
         else{EntityRing*ring=CREATE_ENTITY(Ring,NULL,fixed(x),fixed(y));ring->active=ACTIVE_NORMAL;}
         spawned++;char line[160];snprintf(line,sizeof(line),"RANDOM %s pos=%d,%d support=%d kind=%d reachable=1",monitor?"MONITOR":"RING",x,y,g->y,g->window);logLine(line);return 1;
     }return 0;
 }
 static void setRandomGroundMode(int monitor,int seconds){
-    if(monitor){randomMonitorSeconds=seconds==15||seconds==30||seconds==60?seconds:0;randomMonitorDeadline=0;randomMonitorPaused=0;}else{randomRingSeconds=seconds==10||seconds==25||seconds==60?seconds:0;randomRingDeadline=0;}
-    if(!testMode){char value[16];snprintf(value,sizeof(value),"%d",monitor?randomMonitorSeconds:randomRingSeconds);WritePrivateProfileStringA("Desktop",monitor?"RandomMonitors":"RandomRings",value,settingsFile);}
+ if(monitor){randomMonitorSeconds=MAX(0,seconds);randomMonitorDeadline=0;randomMonitorPaused=0;}else{randomRingSeconds=MAX(0,seconds);randomRingDeadline=0;}
+ if(!testMode){char value[40];snprintf(value,sizeof(value),"%d",MAX(0,seconds));WritePrivateProfileStringA("Desktop",monitor?"RandomMonitors":"RandomRings",value,settingsFile);}
 }
 static void randomGroundSpawnsTick(void){
-    ULONGLONG now=GetTickCount64();if(DebugMode->debugActive||respawnTimer||gameOver){randomMonitorDeadline=randomRingDeadline=0;return;}
-    if(randomMonitorSeconds){int count=closedMonitorCount();if(count>=5){if(!randomMonitorPaused)logLine("RANDOM MONITORS paused at five unbroken monitors");randomMonitorPaused=1;randomMonitorDeadline=0;}
-        else{if(randomMonitorPaused){randomMonitorPaused=0;randomMonitorDeadline=now+(ULONGLONG)randomMonitorSeconds*1000;logLine("RANDOM MONITORS resumed; full interval restarted");}if(!randomMonitorDeadline)randomMonitorDeadline=now+(ULONGLONG)randomMonitorSeconds*1000;if(now>=randomMonitorDeadline){randomGroundSpawn(1);randomMonitorDeadline=nextSpawnDeadline(randomMonitorDeadline,now,randomMonitorSeconds);}}}
-    if(randomRingSeconds){if(!randomRingDeadline)randomRingDeadline=now+(ULONGLONG)randomRingSeconds*1000;if(now>=randomRingDeadline){randomGroundSpawn(0);randomRingDeadline=nextSpawnDeadline(randomRingDeadline,now,randomRingSeconds);}}
+ ULONGLONG now=GetTickCount64();if(DebugMode->debugActive||respawnTimer||gameOver){randomMonitorDeadline=randomRingDeadline=0;return;}
+ if(randomMonitorSeconds){int count=closedMonitorCount(),limit=MAX(5,randomBatchCount[1]);if(count>=limit){if(!randomMonitorPaused)logLine("RANDOM MONITORS paused at configured live limit");randomMonitorPaused=1;randomMonitorDeadline=0;}
+ else{if(randomMonitorPaused){randomMonitorPaused=0;randomMonitorDeadline=nextSpawnDeadline(0,now,randomMonitorSeconds);}if(!randomMonitorDeadline)randomMonitorDeadline=nextSpawnDeadline(0,now,randomMonitorSeconds);if(now>=randomMonitorDeadline){if(!randomPending[1])randomPending[1]=randomBatchCount[1];randomMonitorDeadline=nextSpawnDeadline(randomMonitorDeadline,now,randomMonitorSeconds);}}}else randomMonitorDeadline=0;
+ if(randomRingSeconds){if(!randomRingDeadline)randomRingDeadline=nextSpawnDeadline(0,now,randomRingSeconds);if(now>=randomRingDeadline){if(!randomPending[2])randomPending[2]=randomBatchCount[2];randomRingDeadline=nextSpawnDeadline(randomRingDeadline,now,randomRingSeconds);}}else randomRingDeadline=0;
+ // One placement per frame bounds expensive ground reachability work and keeps large batches responsive.
+ static int turn;int mode=randomPending[1]&&randomPending[2]?1+((turn++)&1):randomPending[1]?1:randomPending[2]?2:0;if(!mode)return;
+ int live=0;for(int slot=RESERVE_ENTITY_COUNT;slot<ENTITY_COUNT;slot++)if(RSDK_GET_ENTITY_GEN(slot)->classID)live++;if(live>=DESKTOP_SPAWN_LIMIT||!desktopSpawnAllowed()){randomPending[mode]=0;return;}
+ if(mode==1&&randomMonitorSeconds&&closedMonitorCount()>=MAX(5,randomBatchCount[1])){randomPending[mode]=0;return;}
+ randomPending[mode]--;if(!randomGroundSpawn(mode==1))randomPending[mode]=0;
 }
