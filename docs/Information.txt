@@ -1,4 +1,4 @@
-SONIC WINDOWS MANIA 1.1 PREVIEW 3
+SONIC WINDOWS MANIA 1.2
 
 DESKTOP PLAY
 Right-click a character or Mania stats to open settings. Click a character or placed item to focus keyboard controls; click another app to release focus. Gameplay continues while you use other apps.
@@ -20,7 +20,7 @@ With multiple controlled players, a fight continues while anyone is alive. Falle
 ITEMS AND BUILDING
 Use Debug mode for items, enemies and platforms. Captions beneath the preview identify the selected item and variant. Level building offers terrain from the game's acts; Simple level builder provides ready-made pieces, ramps and loops. Enable Snap ramps to windows to connect ramps to window surfaces.
 
-Save, load, undo and clear terrain through Level building > Level builder. Layout saves include builder terrain, not ordinary debug items. Activated checkpoints set each character's respawn position until removed.
+Save, load, undo and clear terrain through Level building > Level builder. Terrain pieces can overlap. Moving or erasing a piece reveals the terrain beneath it. Layout saves include builder terrain, not ordinary debug items. Activated checkpoints set each character's respawn position until removed.
 
 SOUND, BACKGROUNDS AND SETTINGS
 Sound settings controls music, effects, mute and intro/exit audio. Visual settings controls animated backgrounds, stage rotation, scroll speed and startup animations. Background scrolling can follow player movement or run automatically.

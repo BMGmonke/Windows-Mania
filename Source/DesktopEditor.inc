@@ -8,7 +8,7 @@ static int editorMode,editorCategory=6,editorVariant,editorDecorations,editorAct
 static int (*editorActCount)(void),(*editorSelectAct)(int),(*editorAnchor)(int,int*),(*editorSize)(int,int*),(*editorDataSize)(void),(*editorEraseAt)(int,int),(*editorMove)(void*,void*,void*);
 static const char*(*editorActName)(int),*(*editorActZone)(int),*(*editorStampName)(int);
 static int (*editorLoops)(int*,int);static EntityPlaneSwitch originalLoopSwitches[128];static int originalLoopSwitchCount;
-static int editorBytes=65536;static void editorDeleteAt(int,int);static void editorPlace(int,int,int,int);
+static int editorPreviousBytes;static int editorBytes=65536;static void editorDeleteAt(int,int);static void editorPlace(int,int,int,int);
 static struct{int animation,frame;}editorDecorationStyles[256];
 static int (*editorCapture)(void),(*editorCount)(int),(*editorStamp)(int,int),(*editorFloor)(int,int,int,int,int*,int*);
 static void (*editorPaint)(int,int,int),(*editorClear)(void),(*editorRender)(int*),(*editorPreview)(int,int,int),(*editorRefresh)(void);
@@ -69,7 +69,7 @@ static void editorFile(int load){
         else if(Decoration&&e->classID==Decoration->classID)props[count++]=(EditorPropRecord){4,editorDecorationVariant((EntityDecoration*)e),e->position.x>>16,e->position.y>>16};}
         FILE*f=fopen("DesktopLevel.tmp","wb");if(!f)return;int ok=fwrite("DMBLD002",1,8,f)==8&&fwrite(&editorBytes,4,1,f)==1&&fwrite(editorData(),1,editorBytes,f)==editorBytes&&fwrite(&count,4,1,f)==1&&fwrite(props,sizeof(props[0]),count,f)==count;
         if(fclose(f))ok=0;if(ok)MoveFileExA("DesktopLevel.tmp",file,MOVEFILE_REPLACE_EXISTING);}
-    else{FILE*f=fopen(file,"rb");if(!f)return;char magic[8];uint8 data[262144];memset(data,0,sizeof(data));int size=0,ok=fread(magic,1,8,f)==8;if(ok&&!memcmp(magic,"DMGHZ001",8))size=65536;else if(ok&&!memcmp(magic,"DMBLD002",8))ok=fread(&size,4,1,f)==1&&(size==editorBytes||size==editorLegacyBytes);else ok=0;if(ok)ok=size>0&&size<=editorBytes&&fread(data,1,size,f)==size&&fread(&count,4,1,f)==1&&count>=0&&count<=ENTITY_COUNT;
+    else{FILE*f=fopen(file,"rb");if(!f)return;char magic[8];uint8 data[262144];memset(data,0,sizeof(data));int size=0,ok=fread(magic,1,8,f)==8;if(ok&&!memcmp(magic,"DMGHZ001",8))size=65536;else if(ok&&!memcmp(magic,"DMBLD002",8))ok=fread(&size,4,1,f)==1&&(size==editorBytes||size==editorLegacyBytes||size==editorPreviousBytes);else ok=0;if(ok)ok=size>0&&size<=editorBytes&&fread(data,1,size,f)==size&&fread(&count,4,1,f)==1&&count>=0&&count<=ENTITY_COUNT;
         if(ok)ok=fread(props,sizeof(props[0]),count,f)==count;fclose(f);if(!ok)return;
         editorClearAll();memcpy(editorData(),data,editorBytes);editorRefresh();for(int n=0;n<count;n++)if((props[n].category==3&&props[n].variant>=0&&props[n].variant<4)||(props[n].category==4&&props[n].variant>=0&&props[n].variant<editorDecorations))editorProp(props[n].category,props[n].variant,props[n].x,props[n].y);}
 }
@@ -109,7 +109,7 @@ static void editorInit(void){
     if(!editorCapture || !editorCount || !editorStamp || !editorPaint || !editorClear || !editorData || !editorRender || !editorPreview || !editorRefresh || !editorFloor){editorCapture=NULL;return;}
     if(testMode){FILE*f=fopen("plane-switches.txt","w");if(f){for(int n=RESERVE_ENTITY_COUNT;n<ENTITY_COUNT;n++){Entity*e=RSDK_GET_ENTITY_GEN(n);if(PlaneSwitch&&e->classID==PlaneSwitch->classID){EntityPlaneSwitch*p=(EntityPlaneSwitch*)e;fprintf(f,"switch %d,%d flags=%d angle=%d size=%d\n",p->position.x>>16,p->position.y>>16,p->flags,p->angle,p->size);}if(ItemBox&&e->classID==ItemBox->classID)fprintf(f,"monitor %d,%d type=%d\n",e->position.x>>16,e->position.y>>16,((EntityItemBox*)e)->type);if(CorkscrewPath&&e->classID==CorkscrewPath->classID)fprintf(f,"corkscrew %d,%d\n",e->position.x>>16,e->position.y>>16);}fclose(f);}}
     originalLoopSwitchCount=0;for(int n=RESERVE_ENTITY_COUNT;n<ENTITY_COUNT;n++){EntityPlaneSwitch*p=RSDK_GET_ENTITY(n,PlaneSwitch);if(PlaneSwitch&&p->classID==PlaneSwitch->classID&&p->position.x>=fixed(332*16)&&p->position.x<fixed(356*16)&&p->position.y>=fixed(22*16)&&p->position.y<fixed(44*16)&&originalLoopSwitchCount<128)originalLoopSwitches[originalLoopSwitchCount++]=*p;}
-    int total=editorCapture();editorBytes=editorDataSize();if(editorBytes>262144){editorCapture=NULL;return;}char note[120];snprintf(note,sizeof(note),"EDITOR stamps=%d floor=%d slopes=%d scenery=%d",total,editorCount(0),editorCount(1),editorCount(2));logLine(note);
+    int total=editorCapture();editorBytes=editorDataSize();int(*previousSize)(void)=(void*)GetProcAddress(GetModuleHandle(NULL),"Desktop_EditorPreviousDataSize");editorPreviousBytes=previousSize?previousSize():0;if(editorBytes>262144){editorCapture=NULL;return;}char note[120];snprintf(note,sizeof(note),"EDITOR stamps=%d floor=%d slopes=%d scenery=%d",total,editorCount(0),editorCount(1),editorCount(2));logLine(note);
     editorDecorations=0;if(Decoration)for(int n=0;n<64;n++){Animator a={0};RSDK.SetSpriteAnimation(Decoration->aniFrames,n,&a,true,0);if(!a.frames)break;for(int f=0;f<a.frameCount && editorDecorations<256;f++){editorDecorationStyles[editorDecorations].animation=n;editorDecorationStyles[editorDecorations++].frame=f;}}
     snprintf(note,sizeof(note),"EDITOR decorations=%d",editorDecorations);logLine(note);
 }

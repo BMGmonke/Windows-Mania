@@ -5608,10 +5608,10 @@ index bf061f3..125e86a 100644
                      self->activePlayers |= (1 << playerID);
                      RSDK.SetSpriteAnimation(player->aniFrames, ANI_JUMP, &player->animator, false, 0);
 diff --git a/SonicMania/Objects/PGZ/Woodrow.c b/SonicMania/Objects/PGZ/Woodrow.c
-index 43e8bfe..3c7ece8 100644
+index 43e8bfe2..3be94d01 100644
 --- a/SonicMania/Objects/PGZ/Woodrow.c
 +++ b/SonicMania/Objects/PGZ/Woodrow.c
-@@ -6,12 +6,14 @@
+@@ -6,12 +6,25 @@
  // ---------------------------------------------------------------------
  
  #include "Game.h"
@@ -5619,13 +5619,117 @@ index 43e8bfe..3c7ece8 100644
  
  ObjectWoodrow *Woodrow;
  
++static Vector2 Woodrow_DesktopBombPos(EntityWoodrow *self, int index)
++{
++    const int offsets[] = { -41, -13, 39 };
++    int offset = offsets[index % 3];
++    if (self->direction & FLIP_X) offset = -offset;
++    return (Vector2){ self->startPos.x + TO_FIXED(offset), self->startPos.y - TO_FIXED(112) };
++}
++
  void Woodrow_Update(void)
  {
      RSDK_THIS(Woodrow);
 +    if (Desktop_ItemHeld(self)) return;
++    if (Desktop_Enabled() && self->type == WOODROW_BADNIK && !self->bombCount
++        && self->state != Woodrow_State_Bomb)
++        for (int i = 0; i < 3; i++) if (self->desktopBombDelay[i]) --self->desktopBombDelay[i];
  
      StateMachine_Run(self->state);
  }
+@@ -24,6 +37,20 @@ void Woodrow_Draw(void)
+ {
+     RSDK_THIS(Woodrow);
+ 
++    if (Desktop_Enabled() && self->type == WOODROW_BADNIK && !self->bombCount
++        && self->state != Woodrow_State_Bomb) {
++        Animator bombAnimator = { 0 };
++        for (int i = 0; i < 3; i++) {
++        if (self->desktopBombDelay[i]) continue;
++        Vector2 pos = Woodrow_DesktopBombPos(self, i);
++        if (self->animator.animationID == 1) {
++            pos.x += (Zone->timer & 1) ? TO_FIXED(1) : -TO_FIXED(1);
++            pos.y += (Zone->timer & 2) ? TO_FIXED(1) : -TO_FIXED(1);
++        }
++        RSDK.SetSpriteAnimation(Woodrow->aniFrames, 2, &bombAnimator, true, 0);
++        RSDK.DrawSprite(&bombAnimator, &pos, false);
++        }
++    }
+     RSDK.DrawSprite(&self->animator, NULL, false);
+ }
+ 
+@@ -49,6 +76,10 @@ void Woodrow_Create(void *data)
+             RSDK.SetSpriteAnimation(Woodrow->aniFrames, 3, &self->animator, true, 0);
+ 
+             self->state = Woodrow_State_Bomb;
++            if (Desktop_Enabled()) {
++                self->active = ACTIVE_NORMAL;
++                self->drawGroup = Zone->objectDrawGroup[1];
++            }
+         }
+         else {
+             self->drawGroup = Zone->objectDrawGroup[1];
+@@ -115,11 +146,17 @@ void Woodrow_DebugSpawn(void)
+ {
+     RSDK_THIS(Woodrow);
+ 
+-    CREATE_ENTITY(Woodrow, NULL, self->position.x, self->position.y);
++    EntityWoodrow *woodrow = CREATE_ENTITY(Woodrow, NULL, self->position.x, self->position.y);
++    if (Desktop_Enabled()) {
++        woodrow->distUp = woodrow->position.y - TO_FIXED(48);
++        woodrow->distDown = woodrow->position.y + TO_FIXED(48);
++        woodrow->desktopTree = !(DebugMode->itemType % 2);
++    }
+ }
+ 
+ void Woodrow_DebugDraw(void)
+ {
++    if (Desktop_Enabled()) DebugMode->itemTypeCount = 2;
+     RSDK.SetSpriteAnimation(Woodrow->aniFrames, 0, &DebugMode->animator, true, 0);
+     RSDK.DrawSprite(&DebugMode->animator, NULL, false);
+ }
+@@ -201,7 +238,7 @@ void Woodrow_State_Idle(void)
+             RSDK.SetSpriteAnimation(Woodrow->aniFrames, 0, &self->animator, false, 0);
+         }
+ 
+-        if ((self->distUp == self->distDown) != self->startPos.y) {
++        if (self->distUp != self->distDown) {
+             if (!--self->moveDelay) {
+                 self->moveDelay     = RSDK.Rand(15, 120);
+                 self->bombFallDelay = RSDK.Rand(8, 30);
+@@ -230,6 +267,24 @@ void Woodrow_State_Idle(void)
+         RSDK.SetSpriteAnimation(Woodrow->aniFrames, 1, &self->animator, false, 0);
+ 
+         if (!--self->bombFallDelay) {
++            if (Desktop_Enabled() && !self->bombCount) {
++                // Both desktop variants share the authored tree's three bomb anchors.
++                // desktopTree controls only whether the backdrop is drawn.
++                int selected = -1;
++                for (int n = 0; n < 3; n++) {
++                    int i = (self->desktopBombNext + n) % 3;
++                    if (!self->desktopBombDelay[i]) { selected = i; break; }
++                }
++                if (selected >= 0) {
++                    Vector2 pos = Woodrow_DesktopBombPos(self, selected);
++                    CREATE_ENTITY(Woodrow, INT_TO_VOID(true), pos.x, pos.y);
++                    self->desktopBombDelay[selected] = 120;
++                    self->desktopBombNext = (selected + 1) % 3;
++                }
++                self->bombFallDelay = 60;
++                self->rangeMask = 0;
++            }
++            else {
+             if (!self->bombCount) {
+                 self->bombFallDelay = -76;
+ 
+@@ -263,6 +318,7 @@ void Woodrow_State_Idle(void)
+                 else
+                     self->bombFallDelay = 60;
+             }
++            }
+         }
+     }
+ 
 diff --git a/SonicMania/Objects/Puyo/PuyoBean.c b/SonicMania/Objects/Puyo/PuyoBean.c
 index e2a7d07..deb9945 100644
 --- a/SonicMania/Objects/Puyo/PuyoBean.c
@@ -7246,3 +7350,18 @@ index 3fb4ef7..16cc328 100644
  
  void WallBumper_LateUpdate(void) {}
  
+
+diff --git a/SonicMania/Objects/PGZ/Woodrow.h b/SonicMania/Objects/PGZ/Woodrow.h
+index 42110031..2ec213a1 100644
+--- a/SonicMania/Objects/PGZ/Woodrow.h
++++ b/SonicMania/Objects/PGZ/Woodrow.h
+@@ -31,6 +31,9 @@ struct EntityWoodrow {
+     int32 rangeMask;
+     Vector2 startPos;
+     uint8 startDir;
++    uint8 desktopTree;
++    uint8 desktopBombDelay[3];
++    uint8 desktopBombNext;
+     EntityWoodrow *parent;
+     Animator animator;
+ };

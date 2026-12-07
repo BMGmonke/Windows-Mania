@@ -21,14 +21,14 @@ included in application downloads.
 - Run and jump on desktop windows, or create movable dummy windows as platforms.
 - Add CPU buddies and opponents, with local multiplayer for up to five players.
 - Play 30 boss encounters, individually or in normal, hard and random boss rush.
-- Place items, enemies, platforms, terrain, ramps and loops.
+- Place items, enemies, platforms, overlapping terrain, ramps and loops.
 - Spawn random items, monitors and rings with custom batch sizes and timing.
 - Use animated stage backgrounds, scrolling options and music from your own game data.
 - Customize abilities, behavior, controls and presentation from the right-click menu.
 
 ## Download and install
 
-**[Download Version 1.1 for Windows](https://github.com/DesktopDash/Windows-Mania/releases/download/v1.1/WindowsMania-1.1-win64.zip)** · [Release notes and checksum](https://github.com/DesktopDash/Windows-Mania/releases/tag/v1.1)
+**[Download Version 1.2 for Windows](https://github.com/DesktopDash/Windows-Mania/releases/download/v1.2/WindowsMania-1.2-win64.zip)** · [Release notes and checksum](https://github.com/DesktopDash/Windows-Mania/releases/tag/v1.2)
 
 To get started:
 
@@ -100,7 +100,8 @@ Press **E** to enter or leave the level builder.
 Use **Level building > Level builder** in the right-click menu to save, load or
 clear layouts and toggle ramp snapping to windows. **Simple level builder**
 provides ready-made terrain, ramps and loops. Layout saves contain builder
-terrain; ordinary debug-spawned items are not included.
+terrain; ordinary debug-spawned items are not included. Terrain pieces can overlap;
+moving or removing a piece reveals the terrain underneath.
 
 ### Random spawns
 

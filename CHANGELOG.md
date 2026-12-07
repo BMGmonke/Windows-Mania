@@ -1,3 +1,21 @@
+# Windows Mania 1.2
+
+This update improves dragging, enemy behavior, and level building.
+
+- Fixed springs no longer launching players after being moved with the mouse.
+- Fixed movement problems after dragging enemies and other objects, including Grabber's patrol.
+- Improved Canista and Woodrow behavior.
+- Fixed Woodrow's bomb visibility and added tree and treeless variants with matching bomb positions and behavior.
+- Added overlapping terrain pieces in the level editor. Moving or removing a piece reveals what's underneath.
+- Added **Items follow taskbar**, disabled by default.
+- Lowered debug captions so placement edges are easier to see, while keeping captions above previews at the desktop floor.
+
+Extract the download into a fresh folder. Copy your previous `DesktopSettings.ini` into it to keep your settings.
+
+If this update seems unstable on your computer, try an [older release](https://github.com/DesktopDash/Windows-Mania/releases).
+
+---
+
 # Sonic Windows Mania 1.1
 
 ## New features
