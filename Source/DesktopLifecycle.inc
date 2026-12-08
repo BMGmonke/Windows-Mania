@@ -4,6 +4,7 @@ static int lifecycleOrder[32],lifecycleOrderCount;
 static EntityTitleSonic lifecycleSonic;static EntityTitleLogo lifecycleLogos[16];static int lifecycleLogoCount;
 static ObjectUIDiorama lifecycleExitObject;static EntityUIDiorama lifecycleExit;
 static int startupAnimation,lifeTicks,introLeaving,introFade,lifeDrawing,lifeOffsetY,lifePromptReady,lifeStartOld,lifeMouseStart;
+static int lifeExitFade;
 static int lifeTestKeyboard,lifeTestController;static RECT lifePromptBounds,lifeEmblemBounds;static ULONGLONG lifeExitDeadline;
 static void quitNow(void);static void lifecycleFinishIntro(void);
 static void lifecycleContext(Entity*,void(*)(void));
@@ -71,6 +72,12 @@ static void lifecycleBeginGameOver(void){
  if(hudWindow)ShowWindow(hudWindow,SW_HIDE);if(terrainWindow)ShowWindow(terrainWindow,SW_HIDE);if(overlay)SetTimer(overlay,25003,200,NULL);
  logLine("GAME OVER native letter animation started; exit bypasses Sonic farewell");
 }
+static BOOL CALLBACK lifecycleFadeWindow(HWND h,LPARAM alpha){
+ DWORD process=0;GetWindowThreadProcessId(h,&process);char name[96]={0};GetClassNameA(h,name,sizeof(name));
+ if(process==GetCurrentProcessId()&&!strncmp(name,"DesktopMania",12)&&!presentationWindow(h)&&h!=hudWindow&&h!=engineWindow){
+  SetWindowLongPtr(h,GWL_EXSTYLE,GetWindowLongPtr(h,GWL_EXSTYLE)|WS_EX_LAYERED);SetLayeredWindowAttributes(h,0,(BYTE)alpha,LWA_ALPHA);
+ }return TRUE;
+}
 static void lifecycleTick(void){
  if(!lifecycleMode&&lifeDropFade>0&&++lifeDropFade>48)lifeDropFade=0;
  if(lifecycleMode==1){
@@ -84,11 +91,17 @@ static void lifecycleTick(void){
   lifeTicks++;if((lifeGameOver->state==GameOver_State_ExitLetters&&lifeGameOver->timer>=89)||GetTickCount64()>lifeExitDeadline){logLine("GAME OVER animation completed; closing directly");quitNow();return;}
   lifecycleGameOverContext(GameOver_Update);
  }else if(lifecycleMode==2){
+  if(lifeExitFade){
+   sceneOpacity=MAX(0,255-(++lifeExitFade-1)*255/30);
+   static void(*backgroundAlpha)(int);if(!backgroundAlpha)backgroundAlpha=(void*)GetProcAddress(GetModuleHandle(NULL),"Desktop_BackgroundSurfaceAlpha");if(backgroundAlpha)backgroundAlpha(sceneOpacity);
+   EnumWindows(lifecycleFadeWindow,sceneOpacity);RSDK.SetChannelAttributes(0,sceneOpacity/255.0f,0,1);
+   if(!sceneOpacity){logLine("EXIT scene fade completed");quitNow();}return;
+  }
   ObjectUIDiorama*saved=UIDiorama;UIDiorama=&lifecycleExitObject;UIDiorama_StateInfo_Exit*info=(void*)lifecycleExit.values;
   // Native menu clips after a 128px fall. Continue its exact trajectory to the desktop edge.
   if(info->isOffScreen&&(lifecycleExit.position.y+fixed(13)+info->sonicPos.y)<fixed(worldH+64)){info->isOffScreen=false;info->processVelocity=true;}
   lifecycleContext((Entity*)&lifecycleExit,UIDiorama_State_Exit);UIDiorama=saved;lifeTicks++;
-  if((info->isOffScreen&&(lifecycleExit.position.y+fixed(13)+info->sonicPos.y)>=fixed(worldH+64))||GetTickCount64()>lifeExitDeadline){logLine(GetTickCount64()>lifeExitDeadline?"EXIT safety deadline reached":"EXIT native trajectory completed");quitNow();}
+  if((info->isOffScreen&&(lifecycleExit.position.y+fixed(13)+info->sonicPos.y)>=fixed(worldH+64))||GetTickCount64()>lifeExitDeadline-1000){logLine("EXIT Sonic fully off-screen; starting scene fade");lifeExitFade=1;}
  }
 }
 static void lifecycleFinishIntro(void){
@@ -123,15 +136,15 @@ static void lifecycleRequestExit(void){
  if(lifecycleMode==2)return;
  if(!ready||lifecycleMode==1||!Player||player()->characterID!=ID_SONIC||!overlay&&!testMode){quitNow();return;}
  setGameplayPaused(0);Vector2 origin=player()->position;
- clearItems();dragging=terrainDragging=0;ReleaseCapture();DebugMode->debugActive=false;
- for(int n=0;n<ENTITY_COUNT;n++){Entity*e=RSDK_GET_ENTITY_GEN(n);if(n!=SLOT_ZONE&&(!Music||e->classID!=Music->classID)){e->active=ACTIVE_NEVER;e->visible=false;e->interaction=false;}}
+ if(terrainDragging)editorDropTerrain();dragging=terrainDragging=0;dragItemSlot=-1;ReleaseCapture();DebugMode->debugActive=false;
+ player()->active=ACTIVE_NEVER;player()->visible=false;player()->interaction=false;
  memset(&lifecycleExitObject,0,sizeof(lifecycleExitObject));memset(&lifecycleExit,0,sizeof(lifecycleExit));
  lifecycleExitObject.aniFrames=RSDK.LoadSpriteAnimation("UI/Diorama.bin",SCOPE_STAGE);lifecycleExitObject.sonicFrames=RSDK.LoadSpriteAnimation("Players/Sonic.bin",SCOPE_STAGE);
  lifecycleExit.position=(Vector2){origin.x-fixed(72),origin.y-fixed(13)};lifecycleExit.needsSetup=true;lifecycleExit.drawGroup=4;
  ObjectUIDiorama*saved=UIDiorama;UIDiorama=&lifecycleExitObject;lifecycleContext((Entity*)&lifecycleExit,UIDiorama_State_Exit);UIDiorama=saved;
  UIDiorama_StateInfo_Exit*info=(void*)lifecycleExit.values;if(!info->sonicAnimator.frames||info->sonicAnimator.frameCount<11){logLine("EXIT native Plus animation unavailable; closing immediately");quitNow();return;}
- lifecycleMode=2;lifeTicks=0;lifeExitDeadline=GetTickCount64()+10000;
- if(hudWindow)ShowWindow(hudWindow,SW_HIDE);if(terrainWindow)ShowWindow(terrainWindow,SW_HIDE);if(overlay)SetTimer(overlay,25003,200,NULL);
+ lifecycleMode=2;lifeTicks=lifeExitFade=0;sceneOpacity=255;lifeExitDeadline=GetTickCount64()+12000;
+ if(overlay)SetTimer(overlay,25003,200,NULL);
  if(exitAudioEnabled&&soundEnabled&&effectsEnabled){uint16(*sound)(void)=(void*)GetProcAddress(GetModuleHandle(NULL),"Desktop_LifecycleExitSfx");uint16 id=sound?sound():(uint16)-1;if(id!=(uint16)-1){RSDK.PlaySfx(id,false,255);logLine("EXIT native OuttaHere voice played");}else logLine("EXIT native voice unavailable in installed assets");}
  logLine("EXIT native Plus diorama started at player position");
 }
@@ -148,6 +161,10 @@ static int lifecycleTestCommand(const char*command){
  if(sscanf(command,"intro %d",&n)==1){startupAnimation=CLAMP(n,0,2);lifecycleBeginIntro(startupAnimation);return 1;}
  if(!strncmp(command,"introstart",10)){if(strstr(command,"space"))lifeTestKeyboard=2;else if(strstr(command,"keyboard"))lifeTestKeyboard=1;else if(strstr(command,"controller"))lifeTestController=1;else if(strstr(command,"emblem"))lifecycleClick((lifeEmblemBounds.left+lifeEmblemBounds.right)/2,(lifeEmblemBounds.top+lifeEmblemBounds.bottom)/2);else if(strstr(command,"sonic"))lifecycleClick(lifecycleSonic.position.x>>16,lifecycleSonic.position.y>>16);else if(strstr(command,"mouse"))lifecycleClick((lifePromptBounds.left+lifePromptBounds.right)/2,(lifePromptBounds.top+lifePromptBounds.bottom)/2);else lifecycleStart();return 1;}
  if(sscanf(command,"introsetting %d",&n)==1){startupAnimation=CLAMP(n,0,2);int was=testMode;testMode=0;saveInteger("StartupAnimation",startupAnimation);testMode=was;return 1;}
+ if(!strncmp(command,"exitreport",10)){
+  int active=0,visible=0;long long movement=0;for(int n=DESKTOP_ACTOR_COUNT;n<ENTITY_COUNT;n++){Entity*e=RSDK_GET_ENTITY_GEN(n);if(e->classID&&e->active!=ACTIVE_NEVER){active++;visible+=e->visible!=0;movement+=(long long)e->position.x+e->position.y;}}
+  char line[200];snprintf(line,sizeof(line),"EXIT REPORT mode=%d ticks=%d alpha=%d fade=%d active=%d visible=%d positions=%lld terrain=%d",lifecycleMode,lifeTicks,sceneOpacity,lifeExitFade,active,visible,movement,terrainVisible);logLine(line);return 1;
+ }
  if(!strncmp(command,"introreport",11)){char line[230];UIDiorama_StateInfo_Exit*info=(void*)lifecycleExit.values;snprintf(line,sizeof(line),"LIFECYCLE mode=%d setting=%d ticks=%d prompt=%d leaving=%d sonicFrame=%d fingerFrame=%d character=%d exitFrame=%d moving=%d",lifecycleMode,startupAnimation,lifeTicks,lifePromptReady,introLeaving,lifecycleSonic.animatorSonic.frameID,lifecycleSonic.animatorFinger.frameID,player()->characterID,info->sonicAnimator.frameID,info->processVelocity);logLine(line);return 1;}
  if(!strncmp(command,"exitrequest",11)){if(strstr(command,"close")&&overlay)SendMessageA(overlay,WM_CLOSE,0,0);else if(strstr(command,"hotkey")&&overlay)SendMessageA(overlay,WM_HOTKEY,2,0);else lifecycleRequestExit();return 1;}
  return 0;

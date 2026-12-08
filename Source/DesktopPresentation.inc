@@ -3,7 +3,7 @@
 
 static void presentSpriteTiles(void){
  int cols=(physicalW+511)/512,rows=(physicalH+511)/512,total=MIN(128,cols*rows),count=0;
- unsigned char occupied[128]={0};BLENDFUNCTION blend={AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+ unsigned char occupied[128]={0};BLENDFUNCTION blend={AC_SRC_OVER,0,(BYTE)sceneOpacity,AC_SRC_ALPHA};
  for(int tile=0;tile<total;tile++){if(!spriteTiles[tile])continue;
   RECT*r=&spriteTileBounds[tile];int l=r->left,t=r->top,w=r->right-l,h=r->bottom-t;
   for(int y=t;y<t+h&&!occupied[tile];y++){int sy=CLAMP((int)(y/scaleY),0,worldH-1);for(int x=l;x<l+w;x++){int index=sy*ScreenInfo->pitch+xSamples[x];if(compositePixel(index,ScreenInfo->frameBuffer[index])>>24){occupied[tile]=1;break;}}}

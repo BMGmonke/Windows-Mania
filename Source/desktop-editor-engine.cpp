@@ -9,8 +9,9 @@
 #include <array>
 using namespace RSDK;
 struct EditorBank {uint8 pixels[TILESET_SIZE];uint16 palette[256];int green[1024];CollisionMask masks[2][4096];TileInfo info[2][4096];};
-struct EditorStamp {int w=8,h=8,category=0,ramp=0,bankCode=-1,hiddenRows=0,lowY=0,highY=0,highX=0,sourceX=0,sourceY=0,loopFlip=0;std::string name;std::vector<uint16> tiles[2];};
-struct EditorAct {const char*zone,*label,*folder,*scene;bool loaded=false;std::shared_ptr<EditorBank>bank;std::vector<EditorStamp>stamps;std::vector<int>categories[4];};
+struct EditorFeature{uint16 owner=0;uint8 type=0,act=0;int x=0,y=0,a=0,b=0,c=0,d=0;};
+struct EditorStamp {int featureFlip=0,w=8,h=8,category=0,ramp=0,bankCode=-1,hiddenRows=0,lowY=0,highY=0,highX=0,sourceX=0,sourceY=0,loopFlip=0;std::string name;std::vector<uint16> tiles[2];};
+struct EditorAct {const char*zone,*label,*folder,*scene;bool loaded=false;std::shared_ptr<EditorBank>bank;std::vector<EditorStamp>stamps;std::vector<int>categories[5];std::vector<EditorFeature>features;};
 static EditorAct acts[]={
  {"Green Hill","Act 1","GHZ","1"},{"Green Hill","Act 2","GHZ","2"},
  {"Chemical Plant","Act 1","CPZ","1"},{"Chemical Plant","Act 2","CPZ","2"},
@@ -28,7 +29,7 @@ static EditorAct acts[]={
 };
 static constexpr int ACTS=sizeof(acts)/sizeof(acts[0]);
 struct EditorOverlap{uint16 tile,owner,cell,next;uint8 act,flags;};
-struct EditorWorld {uint16 tiles[2][256*64];uint8 act[2][256*64];uint16 owner[2][256*64];uint8 hidden[2][256*64];uint32 nextOwner;struct{int owner,x,y;}loops[128];struct{int owner,ox,oy;}placements[256];EditorOverlap overlaps[4096];};
+struct EditorWorld {uint16 tiles[2][256*64];uint8 act[2][256*64];uint16 owner[2][256*64];uint8 hidden[2][256*64];uint32 nextOwner;struct{int owner,x,y;}loops[128];struct{int owner,ox,oy;}placements[256];EditorOverlap overlaps[4096];EditorFeature features[384];};
 static_assert(sizeof(EditorWorld)<=262144,"Editor undo/save buffer");
 static EditorWorld world;static int currentAct;static uint32 editorRevision=1;
 #include "desktop-editor-overlap.inc"
@@ -83,8 +84,8 @@ static bool grassFloor(EditorBank&b,const SourceLayer*low,const SourceLayer*high
         int green=greenCount(b,t)+greenCount(b,sourceTile(high,px/16,cy))+greenCount(b,sourceTile(low,px/16,cy-1))+greenCount(b,sourceTile(high,px/16,cy-1));if(green<8)continue;int y=cy*16+m,d=abs(y-nearY);if(d<best){best=d;bestY=y;bestAngle=a;}}
     if(best==100000)return false;*height=bestY;*angle=bestAngle;return true;
 }
-static EditorStamp mirrorStamp(EditorStamp s){for(int l=0;l<2;l++)for(int y=0;y<s.h;y++){std::reverse(s.tiles[l].begin()+y*s.w,s.tiles[l].begin()+(y+1)*s.w);for(int x=0;x<s.w;x++){auto&t=s.tiles[l][x+y*s.w];if(t!=0xFFFF)t^=1024;}}s.ramp=-s.ramp;s.highX=s.w*16-s.highX;return s;}
-static EditorStamp invertStamp(EditorStamp s){for(int l=0;l<2;l++){for(int y=0;y<s.h/2;y++)for(int x=0;x<s.w;x++)std::swap(s.tiles[l][x+y*s.w],s.tiles[l][x+(s.h-1-y)*s.w]);for(auto&t:s.tiles[l])if(t!=0xFFFF)t=((t^2048)&0x0FFF)|((t&0x5000)<<1)|((t&0xA000)>>1);}s.ramp*=2;s.lowY=s.h*16-s.lowY;s.highY=s.h*16-s.highY;return s;}
+static EditorStamp mirrorStamp(EditorStamp s){s.featureFlip^=1;for(int l=0;l<2;l++)for(int y=0;y<s.h;y++){std::reverse(s.tiles[l].begin()+y*s.w,s.tiles[l].begin()+(y+1)*s.w);for(int x=0;x<s.w;x++){auto&t=s.tiles[l][x+y*s.w];if(t!=0xFFFF)t^=1024;}}s.ramp=-s.ramp;s.highX=s.w*16-s.highX;return s;}
+static EditorStamp invertStamp(EditorStamp s){s.featureFlip^=2;for(int l=0;l<2;l++){for(int y=0;y<s.h/2;y++)for(int x=0;x<s.w;x++)std::swap(s.tiles[l][x+y*s.w],s.tiles[l][x+(s.h-1-y)*s.w]);for(auto&t:s.tiles[l])if(t!=0xFFFF)t=((t^2048)&0x0FFF)|((t&0x5000)<<1)|((t&0xA000)>>1);}s.ramp*=2;s.lowY=s.h*16-s.lowY;s.highY=s.h*16-s.highY;return s;}
 static EditorStamp nativeRamp(EditorAct&a,const SourceLayer*low,const SourceLayer*high,bool window){
     // The original bare concave ramp at the beginning of Green Hill Act 1.
     // Preserve its tile pixels, flips, angles and both collision planes.
@@ -143,16 +144,24 @@ static void addLoop(EditorAct&a,const SourceLayer*low,const SourceLayer*high){
     }
 }
 static int loopInnerFloor(const EditorStamp&s,const EditorBank&bank){int x=s.w*8,bestEnd=s.lowY,bestLength=0,start=0;for(int y=0;y<=s.h*16;y++){bool solid=y==s.h*16;if(!solid)for(int l=0;l<2&&!solid;l++){uint16 tile=s.tiles[l][(x>>4)+(y>>4)*s.w];if(tile==65535)continue;for(int p=0;p<2&&!solid;p++){if(!(tile&(p?0xC000:0x3000)))continue;auto&m=bank.masks[p][tile&4095];int floor=m.floorMasks[x&15],roof=m.roofMasks[x&15];solid=floor!=255&&roof!=255&&(y&15)>=floor&&(y&15)<=roof;}}if(solid){if(y-start>bestLength){bestLength=y-start;bestEnd=y;}start=y+1;}}return bestLength>64?bestEnd:s.lowY;}
+#include "desktop-editor-special.inc"
 static bool loadAct(int index){if(index<0||index>=ACTS)return false;auto&a=acts[index];if(a.loaded)return !a.stamps.empty();a.loaded=true;a.bank=loadBank(a);if(!a.bank)return false;
     auto layers=readScene(a);const SourceLayer*low=nullptr,*high=nullptr;for(auto&l:layers){if(!low)low=&l;else if(!high)high=&l;if(l.name=="FG Low")low=&l;if(l.name=="FG High")high=&l;}if(!low)return false;
     int width=std::max(low->w,high?high->w:0),height=std::max(low->h,high?high->h:0);
-    std::vector<uint64>hashes;
+    std::vector<uint64>hashes;std::vector<EditorStamp>allSections;
     for(int y=0;y<height;y+=8)for(int x=0;x<width;x+=8){auto s=extract(low,high,x,y,8,8);bool any=false,solid=false,slope=false;int rising=0,falling=0,walls=0;uint64 hash=1469598103934665603ULL;
         for(int l=0;l<2;l++)for(auto tile:s.tiles[l]){hash=(hash^tile)*1099511628211ULL;if(tile!=0xFFFF){any=true;if(tile&0x5000){solid=true;int angle=a.bank->info[0][tile&4095].floorAngle;if(angle&&(angle<64||angle>192)){slope=true;if(angle>192)rising++;else falling++;}if(angle==64||angle==128||angle==192){walls++;slope=true;}}}}
-        if(!any||std::find(hashes.begin(),hashes.end(),hash)!=hashes.end())continue;hashes.push_back(hash);s.sourceX=x;s.sourceY=y;s.name=std::string(!solid?"Scenery":!slope?"Flat / solid ground":rising&&falling?"Curves / mixed slopes":rising?"Ramp rises right":falling?"Ramp rises left":"Walls / ceilings")+" - section "+std::to_string(x/8+1)+","+std::to_string(y/8+1);addStamp(a,std::move(s),!solid?2:slope?1:0);
+        if(!any)continue;
+        auto section=s;section.sourceX=x;section.sourceY=y;section.name="All - section "+std::to_string(x/8+1)+","+std::to_string(y/8+1);allSections.push_back(std::move(section));
+        if(std::find(hashes.begin(),hashes.end(),hash)!=hashes.end())continue;hashes.push_back(hash);s.sourceX=x;s.sourceY=y;s.name=std::string(!solid?"Scenery":!slope?"Flat / solid ground":rising&&falling?"Curves / mixed slopes":rising?"Ramp rises right":falling?"Ramp rises left":"Walls / ceilings")+" - section "+std::to_string(x/8+1)+","+std::to_string(y/8+1);addStamp(a,std::move(s),!solid?2:slope?1:0);
     }
     for(int c=0;c<3;c++)std::stable_sort(a.categories[c].begin(),a.categories[c].end(),[&](int left,int right){auto&l=a.stamps[left];auto&r=a.stamps[right];auto ln=l.name.substr(0,l.name.find(" - section")),rn=r.name.substr(0,r.name.find(" - section"));return ln!=rn?ln<rn:l.sourceY!=r.sourceY?l.sourceY<r.sourceY:l.sourceX<r.sourceX;});
     if(index==0){naturalPieces(a,low,high);auto quarter=nativeRamp(a,low,high,true);addStamp(a,quarter,3);auto reverse=mirrorStamp(quarter);reverse.name="Window ramp up left";addStamp(a,std::move(reverse),3);auto wide=nativeRamp(a,low,high,false);addStamp(a,wide,3);auto wideLeft=mirrorStamp(wide);wideLeft.name="Grass connector ramp up left";addStamp(a,std::move(wideLeft),3);auto loop=extract(low,high,332,22,24,22);loop.name="Complete loop";loop.sourceX=332;loop.sourceY=22;int floor,angle;if(grassFloor(*a.bank,low,high,332*16+8,624,&floor,&angle))loop.lowY=floor-22*16;else loop.lowY=352;for(int l=0;l<2;l++)for(int y=0;y<22;y++)for(int x=0;x<loop.w;x++){uint16 t=loop.tiles[l][x+y*loop.w];if(t!=0xFFFF&&((x<4||x>=20)||(!(t&0xF000)&&greenCount(*a.bank,t)>8)))loop.tiles[l][x+y*loop.w]=0xFFFF;}loop.lowY=loopInnerFloor(loop,*a.bank);PrintLog(PRINT_NORMAL,"LOOP inner floor=%d",loop.lowY);auto invertedLoop=invertStamp(loop);addStamp(a,std::move(loop),3);invertedLoop.name="Complete loop - upside down";invertedLoop.loopFlip=1;auto opening=extract(low,high,80,44,48,24);opening.name="Opening valley - complete scenery";opening.sourceX=80;opening.sourceY=44;opening.lowY=200;addStamp(a,std::move(opening),3);auto upsideRight=invertStamp(quarter);upsideRight.name="Window ramp upside down - right";addStamp(a,upsideRight,3);auto upsideLeft=mirrorStamp(upsideRight);upsideLeft.name="Window ramp upside down - left";addStamp(a,std::move(upsideLeft),3);addStamp(a,std::move(invertedLoop),3);}
+    loadEditorFeatures(a);
+    if(index==0){int left=100000,right=0,top=100000,bottom=0;for(auto&f:a.features)if(f.type==1){left=std::min(left,f.x-f.a/2-32);right=std::max(right,f.x+f.a/2+32);top=std::min(top,f.y-abs(f.b)-32);bottom=std::max(bottom,f.y+abs(f.b)+32);}if(right>left){left/=16;top/=16;int w=(right+15)/16-left,h=(bottom+15)/16-top;auto s=extract(low,high,left,top,w,h);s.sourceX=left;s.sourceY=top;s.name="Corkscrew track";addStamp(a,std::move(s),3);}}
+
+    std::stable_sort(allSections.begin(),allSections.end(),[](const EditorStamp&l,const EditorStamp&r){return l.sourceX!=r.sourceX?l.sourceX<r.sourceX:l.sourceY<r.sourceY;});
+    for(auto&section:allSections){section.name="All - Section "+std::to_string(section.sourceX/8+1)+", row "+std::to_string(section.sourceY/8+1);addStamp(a,std::move(section),4);}
     PrintLog(PRINT_NORMAL,"BUILDER %d %s %s: %d floors, %d slopes, %d scenery, %d easy",index,a.zone,a.label,(int)a.categories[0].size(),(int)a.categories[1].size(),(int)a.categories[2].size(),(int)a.categories[3].size());return true;
 }
 extern "C" __declspec(dllexport) int Desktop_EditorActCount(){return ACTS;}
@@ -160,37 +169,50 @@ extern "C" __declspec(dllexport) const char*Desktop_EditorActZone(int n){return 
 extern "C" __declspec(dllexport) const char*Desktop_EditorActName(int n){return n>=0&&n<ACTS?acts[n].label:"";}
 extern "C" __declspec(dllexport) int Desktop_EditorSelectAct(int n){if(!loadAct(n))return 0;currentAct=n;return 1;}
 extern "C" __declspec(dllexport) int Desktop_EditorCapture(){memset(&world,0,sizeof(world));memset(world.tiles,0xFF,sizeof(world.tiles));currentAct=0;loadAct(0);return acts[0].stamps.size();}
-extern "C" __declspec(dllexport) int Desktop_EditorCount(int c){return c>=0&&c<4?acts[currentAct].categories[c].size():0;}
-extern "C" __declspec(dllexport) int Desktop_EditorStamp(int c,int v){auto&a=acts[currentAct];if(c<0||c>3||a.categories[c].empty())return -1;v%=a.categories[c].size();return a.categories[c][v];}
+extern "C" __declspec(dllexport) int Desktop_EditorCount(int c){return c>=0&&c<5?acts[currentAct].categories[c].size():0;}
+extern "C" __declspec(dllexport) int Desktop_EditorStamp(int c,int v){auto&a=acts[currentAct];if(c<0||c>4||a.categories[c].empty())return -1;v%=a.categories[c].size();return a.categories[c][v];}
 extern "C" __declspec(dllexport) const char*Desktop_EditorStampName(int id){auto&a=acts[currentAct];return id>=0&&id<(int)a.stamps.size()?a.stamps[id].name.c_str():"";}
 extern "C" __declspec(dllexport) int Desktop_EditorSize(int id,int*out){auto&a=acts[currentAct];if(id<0||id>=(int)a.stamps.size())return 0;auto&s=a.stamps[id];out[0]=s.w*16;out[1]=s.h*16;out[2]=s.ramp;return 1;}
 extern "C" __declspec(dllexport) int Desktop_EditorAnchor(int id,int*out){auto&a=acts[currentAct];if(id<0||id>=(int)a.stamps.size())return 0;auto&s=a.stamps[id];out[0]=s.highX;out[1]=s.highY;out[2]=s.ramp>0?8:s.w*16-8;out[3]=s.lowY;return 1;}
 extern "C" __declspec(dllexport) int Desktop_EditorLoops(int*out,int capacity){int n=0;for(auto&loop:world.loops)if(loop.owner && n<capacity){out[n*3]=loop.x;out[n*3+1]=loop.y;out[n*3+2]=loop.owner<0;n++;}return n;}
 extern "C" __declspec(dllexport) void Desktop_EditorPaint(int id,int tx,int ty){editorRevision++;rigsDirty=true;auto&a=acts[currentAct];if(id<-1||id>=(int)a.stamps.size())return;int w=id<0?8:a.stamps[id].w,h=id<0?8:a.stamps[id].h;if(id>=0){int needed=0,free=0;for(auto&n:world.overlaps)free+=!n.owner;for(int l=0;l<2;l++)for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(tx+x>=0&&tx+x<256&&ty+y>=0&&ty+y<64&&a.stamps[id].tiles[l][x+y*w]!=65535&&world.tiles[l][tx+x+((ty+y)<<8)]!=65535)needed++;if(needed>free||world.nextOwner>=65535)return;}
 uint16 owner=++world.nextOwner;if(!owner)owner=++world.nextOwner;
+    if(id>=0)placeEditorFeatures(a,a.stamps[id],owner,tx,ty);
     if(id>=0&&(a.stamps[id].name=="Complete loop"||a.stamps[id].loopFlip)){for(auto&loop:world.loops)if(!loop.owner){loop.owner=a.stamps[id].loopFlip?-(int)owner:owner;loop.x=tx*16;loop.y=ty*16;break;}}
     for(int l=0;l<2;l++)for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(tx+x>=0&&tx+x<256&&ty+y>=0&&ty+y<64){int cell=tx+x+((ty+y)<<8);if(id<0){uint16 old=world.owner[l][cell];if(old)removeTerrainOwner(old);continue;}uint16 tile=a.stamps[id].tiles[l][x+y*w];if(tile==65535)continue;placeCellTile(l,cell,tile,a.stamps[id].bankCode>=0?a.stamps[id].bankCode:currentAct,owner,x==a.stamps[id].highX/16&&y<a.stamps[id].hiddenRows);}}
 extern "C" __declspec(dllexport) int Desktop_EditorOwnerAt(int,int);
-extern "C" __declspec(dllexport) int Desktop_EditorEraseAt(int x,int y){editorRevision++;rigsDirty=true;if(x<0||x>=4096||y<0||y>=1024)return 0;int cell=(x>>4)+((y>>4)<<8);uint16 owner=Desktop_EditorOwnerAt(x,y);if(!owner)return 0;for(auto&p:world.placements)if(p.owner==owner)p.owner=0;for(auto&loop:world.loops)if(abs(loop.owner)==owner)loop.owner=0;
+extern "C" __declspec(dllexport) int Desktop_EditorEraseAt(int x,int y){editorRevision++;rigsDirty=true;if(x<0||x>=4096||y<0||y>=1024)return 0;int cell=(x>>4)+((y>>4)<<8);uint16 owner=Desktop_EditorOwnerAt(x,y);if(!owner)return 0;for(auto&p:world.placements)if(p.owner==owner)p.owner=0;for(auto&loop:world.loops)if(abs(loop.owner)==owner)loop.owner=0;for(auto&f:world.features)if(f.owner==owner)f.owner=0;
     removeTerrainOwner(owner);return 1;}
 extern "C" __declspec(dllexport) int Desktop_EditorOwnerAt(int x,int y){rebuildRigs();uint16 best=0;
 auto probe=[&](int xx,int yy,uint16 only){if(xx<0||xx>=4096||yy<0||yy>=1024)return;int cell=(xx>>4)+(yy>>4)*256;for(int l=0;l<2;l++)eachCellTile(l,cell,[&](uint16 t,uint8 act,uint16 owner,uint8 hidden){if(hidden||owner<=best||(only?owner!=only:rigFor(owner)!=nullptr))return true;auto*b=getBank(act);int px=xx&15,py=yy&15;if(t&1024)px=15-px;if(t&2048)py=15-py;if(b&&b->pixels[(t&1023)*256+py*16+px])best=owner;return true;});};
 probe(x,y,0);for(auto&r:rampRigs)if(x>=r.l+r.ox+(r.side<0)&&x<r.r+r.ox-(r.side>0)&&y>=r.t+r.oy&&y<r.b+r.oy)probe(x-r.ox,y-r.oy,r.owner);return best;}
-extern "C" __declspec(dllexport) int Desktop_EditorDragBegin(int x,int y){dragOwner=Desktop_EditorOwnerAt(x,y);if(!dragOwner)return 0;dragOffsetX=dragOffsetY=0;dragCells.clear();dragMouseX=x;dragMouseY=y;dragMinX=256;dragMinY=64;dragMaxX=dragMaxY=0;
+// Move the selected owner to the highest draw priority without growing owner IDs.
+static uint16 promoteTerrainOwner(uint16 selected){
+ uint16 top=(uint16)world.nextOwner;if(selected==top)return selected;
+ auto promote=[&](uint16 id)->uint16{return id==selected?top:(id>selected?id-1:id);};
+ for(int l=0;l<2;l++)for(int c=0;c<16384;c++)world.owner[l][c]=promote(world.owner[l][c]);
+ for(auto&n:world.overlaps)n.owner=promote(n.owner);
+ for(auto&n:world.loops)if(n.owner)n.owner=(n.owner<0?-1:1)*promote((uint16)abs(n.owner));
+ for(auto&n:world.placements)n.owner=promote((uint16)n.owner);
+ for(auto&n:world.features)n.owner=promote(n.owner);
+ editorRevision++;overlapRevision=0;rigsDirty=true;return top;
+}
+extern "C" __declspec(dllexport) int Desktop_EditorDragBegin(int x,int y){dragOwner=Desktop_EditorOwnerAt(x,y);if(!dragOwner)return 0;dragOwner=promoteTerrainOwner(dragOwner);dragOffsetX=dragOffsetY=0;dragCells.clear();dragMouseX=x;dragMouseY=y;dragMinX=256;dragMinY=64;dragMaxX=dragMaxY=0;
 for(int l=0;l<2;l++)for(int c=0;c<16384;c++)eachCellTile(l,c,[&](uint16 tile,uint8 act,uint16 owner,uint8 hidden){if(owner==dragOwner){int tx=c&255,ty=c/256;dragCells.push_back({l,tx,ty,tile,act,hidden});dragMinX=std::min(dragMinX,tx);dragMinY=std::min(dragMinY,ty);dragMaxX=std::max(dragMaxX,tx);dragMaxY=std::max(dragMaxY,ty);}return true;});
-removeTerrainOwner(dragOwner);dragBase=world;return dragOwner;}
-extern "C" __declspec(dllexport) void Desktop_EditorDragMove(int x,int y){if(!dragOwner)return;int dx=(int)std::lround((x-dragMouseX)/16.0),dy=(int)std::lround((y-dragMouseY)/16.0);dx=std::max(-dragMinX,std::min(255-dragMaxX,dx));dy=std::max(-dragMinY,std::min(63-dragMaxY,dy));if(dx==dragOffsetX&&dy==dragOffsetY)return;editorRevision++;rigsDirty=true;dragOffsetX=dx;dragOffsetY=dy;world=dragBase;overlapRevision=0;for(auto&c:dragCells){int cell=c.x+dx+(c.y+dy)*256;placeCellTile(c.layer,cell,c.tile,c.act,dragOwner,c.hidden);}for(auto&loop:world.loops)if(abs(loop.owner)==dragOwner){loop.x+=dx*16;loop.y+=dy*16;}}
+removeTerrainOwner(dragOwner);dragBase=world;for(auto&c:dragCells)placeCellTile(c.layer,c.x+c.y*256,c.tile,c.act,dragOwner,c.hidden);editorRevision++;rigsDirty=true;return dragOwner;}
+extern "C" __declspec(dllexport) void Desktop_EditorDragMove(int x,int y){if(!dragOwner)return;int dx=(int)std::lround((x-dragMouseX)/16.0),dy=(int)std::lround((y-dragMouseY)/16.0);dx=std::max(-dragMinX,std::min(255-dragMaxX,dx));dy=std::max(-dragMinY,std::min(63-dragMaxY,dy));if(dx==dragOffsetX&&dy==dragOffsetY)return;editorRevision++;rigsDirty=true;dragOffsetX=dx;dragOffsetY=dy;world=dragBase;overlapRevision=0;for(auto&c:dragCells){int cell=c.x+dx+(c.y+dy)*256;placeCellTile(c.layer,cell,c.tile,c.act,dragOwner,c.hidden);}for(auto&loop:world.loops)if(abs(loop.owner)==dragOwner){loop.x+=dx*16;loop.y+=dy*16;}for(auto&f:world.features)if(f.owner==dragOwner){f.x+=dx*16;f.y+=dy*16;}}
 extern "C" __declspec(dllexport) int Desktop_EditorDragInfo(int*out){if(!dragOwner)return 0;rebuildRigs();auto*r=rigFor(dragOwner);int ox=r?r->ox:0,oy=r?r->oy:0;out[0]=(dragMinX+dragOffsetX)*16+ox;out[1]=(dragMinY+dragOffsetY)*16+oy;out[2]=(dragMaxX+dragOffsetX+1)*16+ox;out[3]=(dragMaxY+dragOffsetY+1)*16+oy;out[4]=r?r->side*(r->inverted?2:1):0;return 1;}
 extern "C" __declspec(dllexport) void Desktop_EditorDragSnap(int side,int edge,int freeY){if(!dragOwner)return;int originX=edge-(side>0?79:1),originY=freeY-(abs(side)==2?0:64);int targetX=(int)std::lround(originX/16.0),targetY=(int)std::lround(originY/16.0);Desktop_EditorDragMove(dragMouseX+(targetX-dragMinX)*16,dragMouseY+(targetY-dragMinY)*16);setPlacement(dragOwner,originX-targetX*16,originY-targetY*16);rigsDirty=true;}
 extern "C" __declspec(dllexport) void Desktop_EditorDragEnd(){dragOwner=0;dragCells.clear();}
 extern "C" __declspec(dllexport) void Desktop_EditorClear(){editorRevision++;rigsDirty=true;rampRigs.clear();memset(rigIndices,0,sizeof(rigIndices));memset(&world,0,sizeof(world));memset(world.tiles,0xFF,sizeof(world.tiles));}
 extern "C" __declspec(dllexport) void*Desktop_EditorData(){return &world;}
 extern "C" __declspec(dllexport) int Desktop_EditorDataSize(){return sizeof(world);}
-extern "C" __declspec(dllexport) int Desktop_EditorPreviousDataSize(){return offsetof(EditorWorld,overlaps);}
+extern "C" __declspec(dllexport) int Desktop_EditorPreviousDataSize(){return offsetof(EditorWorld,features);}
+extern "C" __declspec(dllexport) int Desktop_EditorOlderDataSize(){return offsetof(EditorWorld,overlaps);}
 extern "C" __declspec(dllexport) int Desktop_EditorLegacyDataSize(){return offsetof(EditorWorld,placements);}
 extern "C" __declspec(dllexport) void Desktop_EditorAlignLast(int ox,int oy){rebuildRigs();if(rigFor(world.nextOwner)){setPlacement(world.nextOwner,ox,oy);rigsDirty=true;}}
 static void trimLegacyRamps(){std::vector<uint16>owners;for(int l=0;l<2;l++)for(int c=0;c<16384;c++)if(world.hidden[l][c]&&world.owner[l][c]&&std::find(owners.begin(),owners.end(),world.owner[l][c])==owners.end())owners.push_back(world.owner[l][c]);for(auto owner:owners){int minx=256,miny=64,maxx=-1,maxy=-1;for(int l=0;l<2;l++)for(int c=0;c<16384;c++)if(world.owner[l][c]==owner&&world.act[l][c]==0&&world.tiles[l][c]!=65535){int id=world.tiles[l][c]&1023;if(id>=380&&id<=385){minx=std::min(minx,c&255);maxx=std::max(maxx,c&255);miny=std::min(miny,c/256);maxy=std::max(maxy,c/256);}}if(maxx-minx!=4||maxy-miny!=3)continue;for(int l=0;l<2;l++)for(int c=0;c<16384;c++)if(world.owner[l][c]==owner){if(world.hidden[l][c]||(c&255)<minx||(c&255)>maxx||c/256<miny||c/256>maxy){world.tiles[l][c]=65535;world.owner[l][c]=0;}world.hidden[l][c]=0;}}}
-extern "C" __declspec(dllexport) void Desktop_EditorRefresh(){overlapRevision=0;editorRevision++;rigsDirty=true;rampRigs.clear();trimLegacyRamps();if(!world.nextOwner){for(int cy=0;cy<64;cy+=8)for(int cx=0;cx<256;cx+=8){uint16 owner=++world.nextOwner;for(int l=0;l<2;l++)for(int y=0;y<8;y++)for(int x=0;x<8;x++)if(world.tiles[l][cx+x+((cy+y)<<8)]!=0xFFFF)world.owner[l][cx+x+((cy+y)<<8)]=owner;}}for(int l=0;l<2;l++)for(int n=0;n<16384;n++)if(world.tiles[l][n]!=0xFFFF){int act=world.act[l][n];if(act==128){loadAct(0);}else if(act>=ACTS||!loadAct(act))world.tiles[l][n]=0xFFFF;}for(auto&n:world.overlaps)if(n.owner){if(n.act==128)loadAct(0);else if(n.act>=ACTS||!loadAct(n.act))n.owner=0;}rebuildOverlapHeads();}
+extern "C" __declspec(dllexport) void Desktop_EditorRefresh(){overlapRevision=0;editorRevision++;rigsDirty=true;rampRigs.clear();trimLegacyRamps();if(!world.nextOwner){for(int cy=0;cy<64;cy+=8)for(int cx=0;cx<256;cx+=8){uint16 owner=++world.nextOwner;for(int l=0;l<2;l++)for(int y=0;y<8;y++)for(int x=0;x<8;x++)if(world.tiles[l][cx+x+((cy+y)<<8)]!=0xFFFF)world.owner[l][cx+x+((cy+y)<<8)]=owner;}}for(int l=0;l<2;l++)for(int n=0;n<16384;n++)if(world.tiles[l][n]!=0xFFFF){int act=world.act[l][n];if(act==128){loadAct(0);}else if(act>=ACTS||!loadAct(act))world.tiles[l][n]=0xFFFF;}for(auto&n:world.overlaps)if(n.owner){if(n.act==128)loadAct(0);else if(n.act>=ACTS||!loadAct(n.act))n.owner=0;}rebuildOverlapHeads();restoreEditorFeatures();}
 extern "C" __declspec(dllexport) void Desktop_EditorCaption(const char*t,int x,int y){DrawDevString(t,x,y,ALIGN_LEFT,0xFFFFFF);}
 static void drawTile(EditorBank&b,uint16 tile,int x,int y,int clipMin=-99999,int clipMax=99999){if(tile==0xFFFF)return;uint8*source=&b.pixels[(tile&1023)*256];for(int yy=0;yy<16;yy++){int sy=y+yy;if(sy<0||sy>=currentScreen->size.y)continue;for(int xx=0;xx<16;xx++){int sx=x+xx;int px=tile&1024?15-xx:xx,py=tile&2048?15-yy:yy;uint8 color=source[py*16+px];if(color&&sx>=clipMin&&sx<clipMax&&sx>=0&&sx<currentScreen->size.x)currentScreen->frameBuffer[sy*currentScreen->pitch+sx]=b.palette[color];}}}
 extern "C" __declspec(dllexport) void Desktop_EditorRender(int*r){r[0]=currentScreen->size.x;r[1]=currentScreen->size.y;r[2]=r[3]=0;rebuildRigs();

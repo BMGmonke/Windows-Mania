@@ -320,3 +320,9 @@ extern "C" __declspec(dllexport) void Desktop_BackgroundSoakStep(){if(getenv("DE
 
 #include "desktop-native-boss-engine.inc"
 #include "desktop-startup-engine.inc"
+
+extern "C" __declspec(dllexport) void Desktop_BackgroundSurfaceAlpha(int alpha){
+ if(!wallpaperWindow)return;
+ SetWindowLongPtr(wallpaperWindow,GWL_EXSTYLE,GetWindowLongPtr(wallpaperWindow,GWL_EXSTYLE)|WS_EX_LAYERED);
+ SetLayeredWindowAttributes(wallpaperWindow,0,(BYTE)std::max(0,std::min(255,alpha)),LWA_ALPHA);
+}

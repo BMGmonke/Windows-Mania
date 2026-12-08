@@ -1,3 +1,5 @@
+static int editorWholeSection,editorOlderBytes;
+static int(*editorSection)(int,int*,int),(*editorFeatures)(int*,int),(*editorForegroundPixel)(int,int);
 static uint32 (*editorRevision)(void);
 static void (*editorWorld)(int,int);
 static void (*editorAlignLast)(int,int);static int editorLegacyBytes;
@@ -15,9 +17,9 @@ static void (*editorPaint)(int,int,int),(*editorClear)(void),(*editorRender)(int
 static void*(*editorData)(void);
 static void(*editorCaption)(const char*,int,int);
 static uint8 editorUndo[16][262144];static int editorUndoSlots[16],editorUndoCount;
-static const char*editorCategories[]={"Floor sections","Slopes","Scenery / trees / flowers","Bridges","Props / decorations","Erase","Easy Green Hill pieces"};
+static const char*editorCategories[]={"Floor sections","Slopes","Scenery / trees / flowers","Bridges","Props / decorations","Erase","Easy Green Hill pieces","All"};
 int Desktop_EditorActive(void){return editorMode && DebugMode->debugActive;}
-static int editorVariants(void){return editorCategory==6?editorCount(3):editorCategory<3?editorCount(editorCategory):editorCategory==3?4:editorCategory==4?editorDecorations:0;}
+static int editorVariants(void){return editorCategory==7?editorCount(4):editorCategory==6?editorCount(3):editorCategory<3?editorCount(editorCategory):editorCategory==3?4:editorCategory==4?editorDecorations:0;}
 static void editorToggle(void){
     if(!editorCapture)return;
     if(editorMode && DebugMode->debugActive){editorMode=0;if(DebugMode->debugActive)toggleDebug();}
@@ -50,10 +52,12 @@ static void editorDeleteAt(int x,int y){
     editorPlace(5,0,x,y);
 }
 static void editorPlace(int category,int variant,int x,int y){
-    if(!editorData || category<0 || category>6)return;
+    if(!editorData || category<0 || category>7)return;
     if(editorUndoCount==16){memmove(editorUndo,editorUndo+1,15*262144);memmove(editorUndoSlots,editorUndoSlots+1,15*sizeof(int));editorUndoCount--;}
     memcpy(editorUndo[editorUndoCount],editorData(),editorBytes);editorUndoSlots[editorUndoCount++]=-1;
-    if(category==5)editorEraseAt(x,y);else if(category<3||category==6){int id=editorStamp(category==6?3:category,variant);int px,py;int oldCategory=editorCategory;editorCategory=category;id=editorPlacement(id,x,y,&px,&py);editorCategory=oldCategory;editorPaint(id,px/16,py/16);if(editorAlignLast)editorAlignLast(editorPreviewDX,editorPreviewDY);}
+    if(category==5)editorEraseAt(x,y);else if(category<3||category==6||category==7){int id=editorStamp(category==7?4:category==6?3:category,variant);int px,py;int oldCategory=editorCategory;editorCategory=category;id=editorPlacement(id,x,y,&px,&py);editorCategory=oldCategory;
+        if(category==7&&editorWholeSection&&editorSection){int pieces[2048],size=editorSection(id,pieces,1024),anchor=0;for(int n=0;n<size;n++)if(pieces[n*2]==id)anchor=pieces[n*2+1];for(int n=0;n<size;n++){int y=py/16+pieces[n*2+1]-anchor;if(y>=0&&y+8<=64)editorPaint(pieces[n*2],px/16,y);}}
+        else editorPaint(id,px/16,py/16);if(editorAlignLast)editorAlignLast(editorPreviewDX,editorPreviewDY);}
     else editorUndoSlots[editorUndoCount-1]=editorProp(category,variant,x,y);
 }
 static void editorUndoLast(void){if(editorUndoCount){int n=--editorUndoCount;memcpy(editorData(),editorUndo[n],editorBytes);editorRefresh();if(editorUndoSlots[n]>=0){Entity*e=RSDK_GET_ENTITY_GEN(editorUndoSlots[n]);if((Bridge&&e->classID==Bridge->classID)||(Decoration&&e->classID==Decoration->classID))destroyEntity(e);}}}
@@ -69,34 +73,40 @@ static void editorFile(int load){
         else if(Decoration&&e->classID==Decoration->classID)props[count++]=(EditorPropRecord){4,editorDecorationVariant((EntityDecoration*)e),e->position.x>>16,e->position.y>>16};}
         FILE*f=fopen("DesktopLevel.tmp","wb");if(!f)return;int ok=fwrite("DMBLD002",1,8,f)==8&&fwrite(&editorBytes,4,1,f)==1&&fwrite(editorData(),1,editorBytes,f)==editorBytes&&fwrite(&count,4,1,f)==1&&fwrite(props,sizeof(props[0]),count,f)==count;
         if(fclose(f))ok=0;if(ok)MoveFileExA("DesktopLevel.tmp",file,MOVEFILE_REPLACE_EXISTING);}
-    else{FILE*f=fopen(file,"rb");if(!f)return;char magic[8];uint8 data[262144];memset(data,0,sizeof(data));int size=0,ok=fread(magic,1,8,f)==8;if(ok&&!memcmp(magic,"DMGHZ001",8))size=65536;else if(ok&&!memcmp(magic,"DMBLD002",8))ok=fread(&size,4,1,f)==1&&(size==editorBytes||size==editorLegacyBytes||size==editorPreviousBytes);else ok=0;if(ok)ok=size>0&&size<=editorBytes&&fread(data,1,size,f)==size&&fread(&count,4,1,f)==1&&count>=0&&count<=ENTITY_COUNT;
+    else{FILE*f=fopen(file,"rb");if(!f)return;char magic[8];uint8 data[262144];memset(data,0,sizeof(data));int size=0,ok=fread(magic,1,8,f)==8;if(ok&&!memcmp(magic,"DMGHZ001",8))size=65536;else if(ok&&!memcmp(magic,"DMBLD002",8))ok=fread(&size,4,1,f)==1&&(size==editorBytes||size==editorLegacyBytes||size==editorPreviousBytes||size==editorOlderBytes);else ok=0;if(ok)ok=size>0&&size<=editorBytes&&fread(data,1,size,f)==size&&fread(&count,4,1,f)==1&&count>=0&&count<=ENTITY_COUNT;
         if(ok)ok=fread(props,sizeof(props[0]),count,f)==count;fclose(f);if(!ok)return;
         editorClearAll();memcpy(editorData(),data,editorBytes);editorRefresh();for(int n=0;n<count;n++)if((props[n].category==3&&props[n].variant>=0&&props[n].variant<4)||(props[n].category==4&&props[n].variant>=0&&props[n].variant<editorDecorations))editorProp(props[n].category,props[n].variant,props[n].x,props[n].y);}
 }
 void Desktop_EditorInput(void){
     RSDKControllerState*c=&ControllerInfo[CONT_P1];Entity*p=SceneInfo->entity;
     if(c->keyX.press){editorMode=0;toggleDebug();return;}
-    if(c->keyA.press){int categories[]={6,0,1,2,3,4};int n=0;for(;n<6;n++)if(categories[n]==editorCategory)break;n=(n+1)%6;editorCategory=categories[n];if(editorAct!=0 && (editorCategory==6||editorCategory==3||editorCategory==4))editorCategory=0;editorVariant=0;}
+    if(c->keyA.press){
+        int categories[]={6,0,1,2,3,4,7},n=0;for(;n<7;n++)if(categories[n]==editorCategory)break;
+        do{n=(n+1)%7;editorCategory=categories[n];}while(editorAct!=0&&(editorCategory==6||editorCategory==3||editorCategory==4));
+        editorVariant=0;
+    }
     if(c->keyB.press){int count=editorVariants();if(count)editorVariant=(editorVariant+1)%count;}
     if(c->keyC.press||c->keyY.press)editorPlace(editorCategory,editorVariant,p->position.x>>16,p->position.y>>16);
 }
 void Desktop_EditorDraw(void){
     Entity*p=SceneInfo->entity;int x=p->position.x>>16,y=p->position.y>>16;
     int labelX=CLAMP(x-64,0,worldW-480),labelY=CLAMP(y-108,0,worldH-38);char label[220];
-    int id=(editorCategory<3||editorCategory==6)?editorStamp(editorCategory==6?3:editorCategory,editorVariant):-1;
+    int id=(editorCategory<3||editorCategory==6||editorCategory==7)?editorStamp(editorCategory==7?4:editorCategory==6?3:editorCategory,editorVariant):-1;
     snprintf(label,sizeof(label),"%s - %s\n%s %d/%d\nL/P: act  A: category  S/D: piece  Space: place",editorActZone(editorAct),editorActName(editorAct),id>=0?editorStampName(id):editorCategories[editorCategory],editorVariant+1,editorVariants());
-    if(editorCaption){RSDK.DrawRect(labelX,labelY,480,34,0x202020,255,INK_NONE,true);editorCaption(label,labelX+4,labelY+3);spriteBounds.left=MIN(spriteBounds.left,labelX);spriteBounds.top=MIN(spriteBounds.top,labelY);spriteBounds.right=MAX(spriteBounds.right,labelX+480);spriteBounds.bottom=MAX(spriteBounds.bottom,labelY+34);markSpriteTiles(labelX,labelY,labelX+480,labelY+34);}
-    if(id>=0){int px,py,size[3]={128,128,0};id=editorPlacement(id,x,y,&px,&py);editorSize(id,size);px+=editorPreviewDX;py+=editorPreviewDY;editorPreview(id,px,py);
-        spriteBounds.left=MIN(spriteBounds.left,px);spriteBounds.top=MIN(spriteBounds.top,py);spriteBounds.right=MAX(spriteBounds.right,px+size[0]);spriteBounds.bottom=MAX(spriteBounds.bottom,py+size[1]);
-        markSpriteTiles(px,py,px+size[0],py+size[1]);
-        RSDK.DrawRect(px,py,size[0],1,0xFFFFFF,255,INK_NONE,true);RSDK.DrawRect(px,py+size[1]-1,size[0],1,0xFFFFFF,255,INK_NONE,true);RSDK.DrawRect(px,py,1,size[1],0xFFFFFF,255,INK_NONE,true);RSDK.DrawRect(px+size[0]-1,py,1,size[1],0xFFFFFF,255,INK_NONE,true);
+    if(id>=0){int px,py,size[3]={128,128,0};id=editorPlacement(id,x,y,&px,&py);editorSize(id,size);px+=editorPreviewDX;py+=editorPreviewDY;
+        int pieces[2048],count=0,anchor=0;if(editorCategory==7&&editorWholeSection&&editorSection){count=editorSection(id,pieces,1024);for(int n=0;n<count;n++)if(pieces[n*2]==id)anchor=pieces[n*2+1];}
+        for(int n=0;n<(count?count:1);n++){int stamp=count?pieces[n*2]:id,ty=py+(count?(pieces[n*2+1]-anchor)*16:0);if(ty+size[1]<0||ty>=worldH)continue;editorPreview(stamp,px,ty);
+            spriteBounds.left=MIN(spriteBounds.left,px);spriteBounds.top=MIN(spriteBounds.top,ty);spriteBounds.right=MAX(spriteBounds.right,px+size[0]);spriteBounds.bottom=MAX(spriteBounds.bottom,ty+size[1]);markSpriteTiles(px,ty,px+size[0],ty+size[1]);
+            RSDK.DrawRect(px,ty,size[0],1,0xFFFFFF,255,INK_NONE,true);RSDK.DrawRect(px,ty+size[1]-1,size[0],1,0xFFFFFF,255,INK_NONE,true);RSDK.DrawRect(px,ty,1,size[1],0xFFFFFF,255,INK_NONE,true);RSDK.DrawRect(px+size[0]-1,ty,1,size[1],0xFFFFFF,255,INK_NONE,true);
+        }
     }else if(editorCategory==3||editorCategory==4){Animator a={0};RSDK.SetSpriteAnimation(editorCategory==3?Bridge->aniFrames:Decoration->aniFrames,editorCategory==3?0:editorDecorationStyles[editorVariant].animation,&a,true,editorCategory==3?0:editorDecorationStyles[editorVariant].frame);RSDK.DrawSprite(&a,NULL,false);}
+    if(editorCaption){RSDK.DrawRect(labelX,labelY,480,34,0x202020,255,INK_NONE,true);editorCaption(label,labelX+4,labelY+3);spriteBounds.left=MIN(spriteBounds.left,labelX);spriteBounds.top=MIN(spriteBounds.top,labelY);spriteBounds.right=MAX(spriteBounds.right,labelX+480);spriteBounds.bottom=MAX(spriteBounds.bottom,labelY+34);markSpriteTiles(labelX,labelY,labelX+480,labelY+34);}
 }
 static void editorInit(void){
     HMODULE module=GetModuleHandle(NULL);editorRevision=(void*)GetProcAddress(module,"Desktop_EditorRevision");editorWorld=(void*)GetProcAddress(module,"Desktop_EditorWorld");editorWindows=(void*)GetProcAddress(module,"Desktop_EditorWindows");editorAlignLast=(void*)GetProcAddress(module,"Desktop_EditorAlignLast");int(*legacySize)(void)=(void*)GetProcAddress(module,"Desktop_EditorLegacyDataSize");editorLegacyBytes=legacySize?legacySize():0;
 #define EDITOR_API(var,name,type) var=(type)GetProcAddress(module,"Desktop_Editor" name)
     EDITOR_API(editorActCount,"ActCount",int(*)(void));EDITOR_API(editorSelectAct,"SelectAct",int(*)(int));EDITOR_API(editorActName,"ActName",const char*(*)(int));EDITOR_API(editorActZone,"ActZone",const char*(*)(int));
-    EDITOR_API(editorLoops,"Loops",int(*)(int*,int));
+    EDITOR_API(editorLoops,"Loops",int(*)(int*,int));EDITOR_API(editorSection,"Section",int(*)(int,int*,int));EDITOR_API(editorFeatures,"Features",int(*)(int*,int));EDITOR_API(editorForegroundPixel,"ForegroundPixel",int(*)(int,int));int(*olderSize)(void)=(void*)GetProcAddress(module,"Desktop_EditorOlderDataSize");editorOlderBytes=olderSize?olderSize():0;
     EDITOR_API(editorDragInfo,"DragInfo",int(*)(int*));EDITOR_API(editorDragSnap,"DragSnap",void(*)(int,int,int));
     EDITOR_API(editorOwnerAt,"OwnerAt",int(*)(int,int));EDITOR_API(editorDragBegin,"DragBegin",int(*)(int,int));EDITOR_API(editorDragMove,"DragMove",void(*)(int,int));EDITOR_API(editorDragEnd,"DragEnd",void(*)(void));
     EDITOR_API(editorAnchor,"Anchor",int(*)(int,int*));
@@ -116,3 +126,5 @@ static void editorInit(void){
 
 static void editorLoopPlanes(EntityPlayer*p){int positions[384];int count=editorLoops?editorLoops(positions,128):0;for(int n=0;n<count;n++){int ox=positions[n*3],oy=positions[n*3+1],flip=positions[n*3+2],dx=ox-332*16,dy=oy-22*16;for(int i=0;i<originalLoopSwitchCount;i++){EntityPlaneSwitch sw=originalLoopSwitches[i];sw.position.x+=fixed(dx);if(flip){sw.position.y=fixed(oy+352)-(sw.position.y-fixed(22*16));sw.angle=-sw.angle&255;sw.negAngle=-sw.angle&255;}else sw.position.y+=fixed(dy);if(wrapScreen){int shifted=p->position.x+Desktop_WrapDistance(sw.position.x-p->position.x);sw.position.x=shifted;}PlaneSwitch_CheckCollisions(&sw,p,sw.flags,sw.size,true,Zone->playerDrawGroup[0],Zone->playerDrawGroup[1]);}}}
 
+
+#include "DesktopEditorSpecial.inc"

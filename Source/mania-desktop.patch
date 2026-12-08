@@ -5608,10 +5608,10 @@ index bf061f3..125e86a 100644
                      self->activePlayers |= (1 << playerID);
                      RSDK.SetSpriteAnimation(player->aniFrames, ANI_JUMP, &player->animator, false, 0);
 diff --git a/SonicMania/Objects/PGZ/Woodrow.c b/SonicMania/Objects/PGZ/Woodrow.c
-index 43e8bfe2..3be94d01 100644
+index 43e8bfe2..452c1bb6 100644
 --- a/SonicMania/Objects/PGZ/Woodrow.c
 +++ b/SonicMania/Objects/PGZ/Woodrow.c
-@@ -6,12 +6,25 @@
+@@ -6,12 +6,29 @@
  // ---------------------------------------------------------------------
  
  #include "Game.h"
@@ -5630,6 +5630,10 @@ index 43e8bfe2..3be94d01 100644
  void Woodrow_Update(void)
  {
      RSDK_THIS(Woodrow);
++    if (self->state == Woodrow_State_DesktopFade || self->state == Woodrow_State_DesktopBombFade) {
++        StateMachine_Run(self->state);
++        return;
++    }
 +    if (Desktop_ItemHeld(self)) return;
 +    if (Desktop_Enabled() && self->type == WOODROW_BADNIK && !self->bombCount
 +        && self->state != Woodrow_State_Bomb)
@@ -5637,17 +5641,18 @@ index 43e8bfe2..3be94d01 100644
  
      StateMachine_Run(self->state);
  }
-@@ -24,6 +37,20 @@ void Woodrow_Draw(void)
+@@ -24,7 +41,21 @@ void Woodrow_Draw(void)
  {
      RSDK_THIS(Woodrow);
  
+-    RSDK.DrawSprite(&self->animator, NULL, false);
 +    if (Desktop_Enabled() && self->type == WOODROW_BADNIK && !self->bombCount
-+        && self->state != Woodrow_State_Bomb) {
++        && self->state != Woodrow_State_Bomb && self->state != Woodrow_State_DesktopBombFade) {
 +        Animator bombAnimator = { 0 };
 +        for (int i = 0; i < 3; i++) {
 +        if (self->desktopBombDelay[i]) continue;
 +        Vector2 pos = Woodrow_DesktopBombPos(self, i);
-+        if (self->animator.animationID == 1) {
++        if (self->state != Woodrow_State_DesktopFade && self->animator.animationID == 1) {
 +            pos.x += (Zone->timer & 1) ? TO_FIXED(1) : -TO_FIXED(1);
 +            pos.y += (Zone->timer & 2) ? TO_FIXED(1) : -TO_FIXED(1);
 +        }
@@ -5655,10 +5660,11 @@ index 43e8bfe2..3be94d01 100644
 +        RSDK.DrawSprite(&bombAnimator, &pos, false);
 +        }
 +    }
-     RSDK.DrawSprite(&self->animator, NULL, false);
++    if (self->state != Woodrow_State_DesktopFade) RSDK.DrawSprite(&self->animator, NULL, false);
  }
  
-@@ -49,6 +76,10 @@ void Woodrow_Create(void *data)
+ void Woodrow_Create(void *data)
+@@ -49,6 +80,10 @@ void Woodrow_Create(void *data)
              RSDK.SetSpriteAnimation(Woodrow->aniFrames, 3, &self->animator, true, 0);
  
              self->state = Woodrow_State_Bomb;
@@ -5669,7 +5675,7 @@ index 43e8bfe2..3be94d01 100644
          }
          else {
              self->drawGroup = Zone->objectDrawGroup[1];
-@@ -115,11 +146,17 @@ void Woodrow_DebugSpawn(void)
+@@ -115,11 +150,17 @@ void Woodrow_DebugSpawn(void)
  {
      RSDK_THIS(Woodrow);
  
@@ -5688,7 +5694,46 @@ index 43e8bfe2..3be94d01 100644
      RSDK.SetSpriteAnimation(Woodrow->aniFrames, 0, &DebugMode->animator, true, 0);
      RSDK.DrawSprite(&DebugMode->animator, NULL, false);
  }
-@@ -201,7 +238,7 @@ void Woodrow_State_Idle(void)
+@@ -132,7 +173,29 @@ void Woodrow_CheckPlayerCollisions(void)
+     foreach_active(Player, player)
+     {
+         if (Player_CheckBadnikTouch(player, self, &Woodrow->hitboxBadnik)) {
+-            Player_CheckBadnikBreak(player, self, true);
++            bool32 desktopRoot = Desktop_Enabled() && !self->bombCount;
++            if (Player_CheckBadnikBreak(player, self, !desktopRoot) && desktopRoot) {
++                self->state = Woodrow_State_DesktopFade;
++                self->desktopFadeTicks = 0;
++                self->active = ACTIVE_NORMAL;
++                self->interaction = false;
++                self->velocity = (Vector2){ 0, 0 };
++                self->inkEffect = INK_ALPHA;
++                self->alpha = 255;
++                for (int slot = RESERVE_ENTITY_COUNT; slot < ENTITY_COUNT; slot++) {
++                    EntityWoodrow *bomb = RSDK_GET_ENTITY(slot, Woodrow);
++                    if (bomb->classID == Woodrow->classID && bomb->state == Woodrow_State_Bomb && bomb->parent == self) {
++                        bomb->state = Woodrow_State_DesktopBombFade;
++                        bomb->desktopFadeTicks = 0;
++                        bomb->interaction = false;
++                        bomb->velocity = (Vector2){ 0, 0 };
++                        bomb->parent = NULL;
++                        bomb->inkEffect = INK_ALPHA;
++                        bomb->alpha = 255;
++                    }
++                }
++                foreach_break;
++            }
+         }
+         else if (player->state != Ice_PlayerState_Frozen) {
+             if (Player_CheckCollisionTouch(player, self, &Woodrow->hitboxBombRange)) {
+@@ -165,6 +228,7 @@ void Woodrow_CheckOffScreen(void)
+ {
+     RSDK_THIS(Woodrow);
+ 
++    if (self->state == Woodrow_State_DesktopFade) return;
+     if (!RSDK.CheckOnScreen(self, NULL) && !RSDK.CheckPosOnScreen(&self->startPos, &self->updateRange)) {
+         self->position  = self->startPos;
+         self->direction = self->startDir;
+@@ -201,7 +265,7 @@ void Woodrow_State_Idle(void)
              RSDK.SetSpriteAnimation(Woodrow->aniFrames, 0, &self->animator, false, 0);
          }
  
@@ -5697,7 +5742,7 @@ index 43e8bfe2..3be94d01 100644
              if (!--self->moveDelay) {
                  self->moveDelay     = RSDK.Rand(15, 120);
                  self->bombFallDelay = RSDK.Rand(8, 30);
-@@ -230,6 +267,24 @@ void Woodrow_State_Idle(void)
+@@ -230,6 +294,25 @@ void Woodrow_State_Idle(void)
          RSDK.SetSpriteAnimation(Woodrow->aniFrames, 1, &self->animator, false, 0);
  
          if (!--self->bombFallDelay) {
@@ -5711,7 +5756,8 @@ index 43e8bfe2..3be94d01 100644
 +                }
 +                if (selected >= 0) {
 +                    Vector2 pos = Woodrow_DesktopBombPos(self, selected);
-+                    CREATE_ENTITY(Woodrow, INT_TO_VOID(true), pos.x, pos.y);
++                    EntityWoodrow *bomb = CREATE_ENTITY(Woodrow, INT_TO_VOID(true), pos.x, pos.y);
++                    bomb->parent = self;
 +                    self->desktopBombDelay[selected] = 120;
 +                    self->desktopBombNext = (selected + 1) % 3;
 +                }
@@ -5722,7 +5768,7 @@ index 43e8bfe2..3be94d01 100644
              if (!self->bombCount) {
                  self->bombFallDelay = -76;
  
-@@ -263,6 +318,7 @@ void Woodrow_State_Idle(void)
+@@ -263,6 +346,7 @@ void Woodrow_State_Idle(void)
                  else
                      self->bombFallDelay = 60;
              }
@@ -5730,6 +5776,29 @@ index 43e8bfe2..3be94d01 100644
          }
      }
  
+@@ -319,6 +403,22 @@ void Woodrow_State_MoveDown(void)
+     Woodrow_CheckOffScreen();
+ }
+ 
++// Retain only the scenery and remaining bombs for 60 ticks, then fade over 30.
++void Woodrow_State_DesktopFade(void)
++{
++    RSDK_THIS(Woodrow);
++    if (++self->desktopFadeTicks >= 90) {
++        destroyEntity(self);
++        return;
++    }
++    self->alpha = self->desktopFadeTicks <= 60 ? 255 : (90 - self->desktopFadeTicks) * 255 / 30;
++}
++
++void Woodrow_State_DesktopBombFade(void)
++{
++    Woodrow_State_DesktopFade();
++}
++
+ void Woodrow_State_Bomb(void)
+ {
+     RSDK_THIS(Woodrow);
 diff --git a/SonicMania/Objects/Puyo/PuyoBean.c b/SonicMania/Objects/Puyo/PuyoBean.c
 index e2a7d07..deb9945 100644
 --- a/SonicMania/Objects/Puyo/PuyoBean.c
@@ -7352,16 +7421,26 @@ index 3fb4ef7..16cc328 100644
  
 
 diff --git a/SonicMania/Objects/PGZ/Woodrow.h b/SonicMania/Objects/PGZ/Woodrow.h
-index 42110031..2ec213a1 100644
+index 42110031..5ce37f24 100644
 --- a/SonicMania/Objects/PGZ/Woodrow.h
 +++ b/SonicMania/Objects/PGZ/Woodrow.h
-@@ -31,6 +31,9 @@ struct EntityWoodrow {
+@@ -31,6 +31,10 @@ struct EntityWoodrow {
      int32 rangeMask;
      Vector2 startPos;
      uint8 startDir;
 +    uint8 desktopTree;
 +    uint8 desktopBombDelay[3];
 +    uint8 desktopBombNext;
++    uint8 desktopFadeTicks;
      EntityWoodrow *parent;
      Animator animator;
  };
+@@ -63,6 +67,8 @@ void Woodrow_State_Idle(void);
+ void Woodrow_State_MoveUp(void);
+ void Woodrow_State_MoveDown(void);
+ void Woodrow_State_Bomb(void);
++void Woodrow_State_DesktopFade(void);
++void Woodrow_State_DesktopBombFade(void);
+ void Woodrow_State_BombSpawner(void);
+ 
+ #endif //! OBJ_WOODROW_H

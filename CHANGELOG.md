@@ -1,16 +1,31 @@
 # Windows Mania 1.2
 
-This update improves dragging, enemy behavior, and level building.
+This update expands level building and improves object dragging, enemy behavior, and window layering.
 
-- Fixed springs no longer launching players after being moved with the mouse.
-- Fixed movement problems after dragging enemies and other objects, including Grabber's patrol.
+## Level building
+
+- Added **All**, grouping each act's terrain chunks into vertical sections for easier reconstruction.
+- Added optional whole-section placement, disabled by default.
+- Terrain pieces can overlap. Moving or removing a piece reveals what's underneath.
+- Picking up a terrain piece brings it to the front.
+- Added a complete Green Hill corkscrew track, with movement and foreground masking.
+- Improved caption placement and kept captions above tile previews.
+
+## Objects and enemies
+
+- Fixed springs losing their launch behavior after being dragged.
+- Fixed movement problems after moving enemies and other objects, including Grabber's patrol.
 - Improved Canista and Woodrow behavior.
 - Fixed Woodrow's bomb visibility and added tree and treeless variants with matching bomb positions and behavior.
-- Added overlapping terrain pieces in the level editor. Moving or removing a piece reveals what's underneath.
-- Added **Items follow taskbar**, disabled by default.
-- Lowered debug captions so placement edges are easier to see, while keeping captions above previews at the desktop floor.
+- Woodrow's tree and remaining bombs now wait one second after his defeat, then fade away.
 
-Extract the download into a fresh folder. Copy your previous `DesktopSettings.ini` into it to keep your settings.
+## Desktop behavior
+
+- Added **Items follow taskbar** and **Behind focused window**, both disabled by default.
+- Fixed tiles and other game visuals appearing above menus and game dialogs.
+- Sonic's farewell now keeps the scene moving until he leaves the screen, then fades out before closing.
+
+Extract into a fresh folder. Copy your previous `DesktopSettings.ini` into it to keep your settings.
 
 If this update seems unstable on your computer, try an [older release](https://github.com/DesktopDash/Windows-Mania/releases).
 

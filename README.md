@@ -21,7 +21,7 @@ included in application downloads.
 - Run and jump on desktop windows, or create movable dummy windows as platforms.
 - Add CPU buddies and opponents, with local multiplayer for up to five players.
 - Play 30 boss encounters, individually or in normal, hard and random boss rush.
-- Place items, enemies, platforms, overlapping terrain, ramps and loops.
+- Place items, enemies, platforms, overlapping terrain, ramps, loops and corkscrews.
 - Spawn random items, monitors and rings with custom batch sizes and timing.
 - Use animated stage backgrounds, scrolling options and music from your own game data.
 - Customize abilities, behavior, controls and presentation from the right-click menu.
@@ -101,7 +101,9 @@ Use **Level building > Level builder** in the right-click menu to save, load or
 clear layouts and toggle ramp snapping to windows. **Simple level builder**
 provides ready-made terrain, ramps and loops. Layout saves contain builder
 terrain; ordinary debug-spawned items are not included. Terrain pieces can overlap;
-moving or removing a piece reveals the terrain underneath.
+moving or removing a piece reveals the terrain underneath. **All** groups act chunks
+by vertical section, with optional whole-section placement. **All** groups act chunks
+by vertical section, with optional whole-section placement.
 
 ### Random spawns
 
