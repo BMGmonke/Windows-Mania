@@ -56,6 +56,7 @@ jobs:
         run: |
           rm -rf Sonic-Mania-Decompilation/dependencies/RSDKv5
           ln -s "$PWD" Sonic-Mania-Decompilation/dependencies/RSDKv5
+          rm -rf "$PWD/android/app/jni/Game" "$PWD/android/app/jni/MTC"
           ln -s "$PWD/Sonic-Mania-Decompilation" "$PWD/android/app/jni/Game"
           ln -s "$PWD/RSDKv5-Example-Mods/ManiaTouchControls" "$PWD/android/app/jni/MTC"
           ln -s "$PWD/RSDKv5-GameAPI" "$PWD/RSDKv5-Example-Mods/ManiaTouchControls/GameAPI"
