@@ -15,8 +15,13 @@ public:
     static bool InitShaders();
     static void LoadShader(const char*,bool32){}
     static void SetWindowTitle(){}
+#if defined(DESKTOP_ANDROID)
+    static void GetWindowSize(int32*w,int32*h){WMAndroid_GetSurfaceSize(w,h);}
+    static bool GetCursorPos(Vector2*p){int32 x=0,y=0,pressed=0;if(!WMAndroid_GetPointerPosition(&x,&y,&pressed))return false;p->x=x;p->y=y;return true;}
+#else
     static void GetWindowSize(int32*w,int32*h){*w=GetSystemMetrics(SM_CXVIRTUALSCREEN);*h=GetSystemMetrics(SM_CYVIRTUALSCREEN);}
     static bool GetCursorPos(Vector2*p){POINT pt;::GetCursorPos(&pt);p->x=pt.x;p->y=pt.y;return true;}
+#endif
     static void ShowCursor(bool32){}
     static void SetupImageTexture(int32,int32,uint8*){}
     static void SetupVideoTexture_YUV420(int32,int32,uint8*,uint8*,uint8*,int32,int32,int32){}
