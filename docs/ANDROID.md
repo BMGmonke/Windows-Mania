@@ -21,4 +21,6 @@ Open the repository in Android Studio with Android SDK 35 and JDK 17 installed, 
 
 ## Session behavior
 
-The Activity enables **START** only after a non-empty data file is imported and overlay permission is granted. Starting creates the overlay session. Tapping **GAME OVER** removes the overlay and stops its foreground service.
+The Activity enables **START** only after a non-empty data file is imported and overlay permission is granted. Starting creates the overlay session and changes the same menu button to **GAME OVER**. Tapping **GAME OVER** in either the menu or overlay removes the overlay and stops its foreground service; the menu button returns to **START** when the app is foregrounded again.
+
+A GitHub Actions workflow at `.github/workflows/android.yml` assembles a debug APK and uploads it as a workflow artifact when the Android project changes.
