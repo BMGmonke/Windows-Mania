@@ -35,6 +35,8 @@ void WMAndroid_SurfaceResized(int32_t width, int32_t height);
 void WMAndroid_SurfaceDestroyed(void);
 void WMAndroid_GetSurfaceSize(int32_t *width, int32_t *height);
 void WMAndroid_SetFramePresenter(WMAndroidFramePresenter presenter, void *user_data);
+/* Pass an ANativeWindow* obtained from the Android Surface via JNI. */
+void WMAndroid_SetNativeWindow(void *native_window);
 int32_t WMAndroid_PresentFrame(const uint16_t *pixels, int32_t width, int32_t height, int32_t pitch_pixels);
 void WMAndroid_SetPointerPosition(int32_t x, int32_t y, int32_t pressed);
 int32_t WMAndroid_GetPointerPosition(int32_t *x, int32_t *y, int32_t *pressed);
