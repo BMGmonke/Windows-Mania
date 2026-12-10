@@ -1,0 +1,81 @@
+#include "DesktopAndroidPlatform.h"
+#include <stddef.h>
+
+#define WM_ANDROID_MAX_PLATFORMS 128u
+
+typedef struct WMAndroidPlatformSlot {
+    WMAndroidRect rect;
+    uint8_t active;
+} WMAndroidPlatformSlot;
+
+static WMAndroidPlatformSlot platforms[WM_ANDROID_MAX_PLATFORMS];
+static uint32_t input_mask;
+static int32_t surface_width;
+static int32_t surface_height;
+
+void WMAndroid_SurfaceCreated(int32_t width, int32_t height)
+{
+    surface_width = width > 0 ? width : 0;
+    surface_height = height > 0 ? height : 0;
+}
+
+void WMAndroid_SurfaceResized(int32_t width, int32_t height)
+{
+    WMAndroid_SurfaceCreated(width, height);
+}
+
+void WMAndroid_SurfaceDestroyed(void)
+{
+    surface_width = 0;
+    surface_height = 0;
+    input_mask = 0;
+}
+
+void WMAndroid_SetInputMask(uint32_t mask)
+{
+    const uint32_t valid = WM_ANDROID_INPUT_LEFT | WM_ANDROID_INPUT_RIGHT |
+        WM_ANDROID_INPUT_UP | WM_ANDROID_INPUT_DOWN | WM_ANDROID_INPUT_JUMP |
+        WM_ANDROID_INPUT_ACTION | WM_ANDROID_INPUT_PAUSE;
+    input_mask = mask & valid;
+}
+
+uint32_t WMAndroid_GetInputMask(void)
+{
+    return input_mask;
+}
+
+int32_t WMAndroid_SetPlatformRect(uint32_t platform_id, WMAndroidRect rect)
+{
+    if (platform_id >= WM_ANDROID_MAX_PLATFORMS ||
+        rect.right <= rect.left || rect.bottom <= rect.top)
+        return 0;
+    platforms[platform_id].rect = rect;
+    platforms[platform_id].active = 1;
+    return 1;
+}
+
+int32_t WMAndroid_RemovePlatform(uint32_t platform_id)
+{
+    if (platform_id >= WM_ANDROID_MAX_PLATFORMS ||
+        !platforms[platform_id].active)
+        return 0;
+    platforms[platform_id].active = 0;
+    return 1;
+}
+
+uint32_t WMAndroid_GetPlatformCount(void)
+{
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < WM_ANDROID_MAX_PLATFORMS; ++i)
+        count += platforms[i].active != 0;
+    return count;
+}
+
+int32_t WMAndroid_GetPlatformRect(uint32_t platform_id, WMAndroidRect *out_rect)
+{
+    if (platform_id >= WM_ANDROID_MAX_PLATFORMS || !out_rect ||
+        !platforms[platform_id].active)
+        return 0;
+    *out_rect = platforms[platform_id].rect;
+    return 1;
+}
