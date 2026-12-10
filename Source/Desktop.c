@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include "DesktopInfinity.h"
 #include "DesktopStability.inc"
+#include "Android/DesktopAndroidPlatform.h"
 
 static void removeOneOpponent(EntityPlayer*);
 static void spawnVariant(int,int,int,int);
@@ -1984,9 +1985,28 @@ prepareGame:
     for(int i=0;i<DebugMode->itemCount;i++){snprintf(text,sizeof(text),"ITEM %d %s class=%d",i,itemName(i),DebugMode->classIDs[i]);logLine(text);}
 }
 
+static int androidKeyDown(int vk)
+{
+#if defined(DESKTOP_ANDROID)
+    uint32_t input=WMAndroid_GetInputMask();
+    switch(vk){
+        case VK_LEFT: return (input&WM_ANDROID_INPUT_LEFT)!=0;
+        case VK_RIGHT: return (input&WM_ANDROID_INPUT_RIGHT)!=0;
+        case VK_UP: return (input&WM_ANDROID_INPUT_UP)!=0;
+        case VK_DOWN: return (input&WM_ANDROID_INPUT_DOWN)!=0;
+        case VK_SPACE: return (input&WM_ANDROID_INPUT_JUMP)!=0;
+        case 'X': return (input&WM_ANDROID_INPUT_ACTION)!=0;
+        case VK_ESCAPE: return (input&WM_ANDROID_INPUT_PAUSE)!=0;
+        default: return 0;
+    }
+#else
+    (void)vk;
+    return 0;
+#endif
+}
 static void key(InputState *k,int vk,int allow)
 {
-    int down=allow && ((GetAsyncKeyState(vk)&0x8000)!=0 || (testMode&&testSelectionFrames>0&&testSelectionKey==vk));
+    int down=allow && ((GetAsyncKeyState(vk)&0x8000)!=0 || androidKeyDown(vk) || (testMode&&testSelectionFrames>0&&testSelectionKey==vk));
     k->press=down&&!oldKeys[vk];k->down=down;ULONGLONG now=GetTickCount64();if(DebugMode->debugActive&&(vk=='A'||vk=='S'||vk=='D')){if(k->press||(down&&!selectionStart[vk]))selectionStart[vk]=selectionLast[vk]=now;if(down&&now-selectionStart[vk]>=1000){selectionRepeatActive=1;if(now-selectionLast[vk]>=75){k->press=true;selectionLast[vk]=now;}}if(!down)selectionStart[vk]=selectionLast[vk]=0;}oldKeys[vk]=down;
 }
 
