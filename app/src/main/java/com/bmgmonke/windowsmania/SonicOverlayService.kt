@@ -165,6 +165,8 @@ class SonicOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        @Volatile var sessionActive: Boolean = false
+            private set
         const val ACTION_GAMEPAD_INPUT = "com.bmgmonke.windowsmania.GAMEPAD_INPUT"
         const val EXTRA_KEY = "key"
         const val EXTRA_PRESSED = "pressed"
