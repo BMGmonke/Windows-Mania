@@ -1,6 +1,7 @@
 #include "DesktopAndroidPlatform.h"
 #include <android/native_window.h>
 #include <algorithm>
+#include <cstddef>
 #include <mutex>
 
 static std::mutex nativeWindowMutex;
@@ -27,11 +28,11 @@ static int32_t presentRgb565(const uint16_t *pixels, int32_t width, int32_t heig
     if (buffer.format == WINDOW_FORMAT_RGB_565) {
         uint16_t *destination = static_cast<uint16_t *>(buffer.bits);
         for (int32_t y = 0; y < buffer.height; ++y) {
-            const int32_t sourceY = std::min(height - 1, (int64_t)y * height / buffer.height);
+            const int32_t sourceY = std::min<int32_t>(height - 1, static_cast<int32_t>((int64_t)y * height / buffer.height));
             uint16_t *destinationRow = destination + (size_t)y * buffer.stride;
             const uint16_t *sourceRow = pixels + (size_t)sourceY * pitchPixels;
             for (int32_t x = 0; x < buffer.width; ++x) {
-                const int32_t sourceX = std::min(width - 1, (int64_t)x * width / buffer.width);
+                const int32_t sourceX = std::min<int32_t>(width - 1, static_cast<int32_t>((int64_t)x * width / buffer.width));
                 destinationRow[x] = sourceRow[sourceX];
             }
         }
