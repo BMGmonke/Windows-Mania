@@ -13,6 +13,8 @@ static uint32_t input_mask;
 static int32_t surface_width;
 static int32_t surface_height;
 static int32_t pointer_x, pointer_y, pointer_pressed;
+static WMAndroidFramePresenter frame_presenter;
+static void *frame_presenter_user_data;
 
 void WMAndroid_SurfaceCreated(int32_t width, int32_t height)
 {
@@ -29,6 +31,19 @@ void WMAndroid_GetSurfaceSize(int32_t *width, int32_t *height)
 {
     if (width) *width = surface_width;
     if (height) *height = surface_height;
+}
+
+void WMAndroid_SetFramePresenter(WMAndroidFramePresenter presenter, void *user_data)
+{
+    frame_presenter = presenter;
+    frame_presenter_user_data = user_data;
+}
+
+int32_t WMAndroid_PresentFrame(const uint16_t *pixels, int32_t width, int32_t height, int32_t pitch_pixels)
+{
+    if (!pixels || width <= 0 || height <= 0 || pitch_pixels < width || !frame_presenter)
+        return 0;
+    return frame_presenter(pixels, width, height, pitch_pixels, frame_presenter_user_data);
 }
 
 void WMAndroid_SetPointerPosition(int32_t x, int32_t y, int32_t pressed)
