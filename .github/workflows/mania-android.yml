@@ -54,8 +54,7 @@ jobs:
 
       - name: Link Mania into the RSDK Android project
         run: |
-          rm -rf Sonic-Mania-Decompilation/dependencies/RSDKv5
-          ln -s "$PWD" Sonic-Mania-Decompilation/dependencies/RSDKv5
+          rsync -a --delete --exclude=.git ./ Sonic-Mania-Decompilation/dependencies/RSDKv5/
           rm -rf "$PWD/android/app/jni/Game" "$PWD/android/app/jni/MTC"
           ln -s "$PWD/Sonic-Mania-Decompilation" "$PWD/android/app/jni/Game"
           ln -s "$PWD/RSDKv5-Example-Mods/ManiaTouchControls" "$PWD/android/app/jni/MTC"
@@ -67,10 +66,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK and NDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: platform-tools "platforms;android-33" "build-tools;33.0.2" "ndk;24.0.8215888"
+
+      - name: Install Android SDK and NDK packages
+        run: sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;24.0.8215888"
 
       - name: Build Sonic Mania APK for Pixel-class ARM64 devices
         working-directory: android
