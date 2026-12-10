@@ -54,9 +54,15 @@ class MainActivity : Activity() {
             }
         }
         startButton = Button(this).apply {
-            text = "START"
-            isEnabled = importedData != null
-            setOnClickListener { startSonicOverlay() }
+            setOnClickListener {
+                if (SonicOverlayService.sessionActive) {
+                    stopService(Intent(this@MainActivity, SonicOverlayService::class.java))
+                    refreshStatus()
+                } else {
+                    startSonicOverlay()
+                    refreshStatus()
+                }
+            }
         }
         root.addView(title)
         root.addView(status)
@@ -95,7 +101,9 @@ class MainActivity : Activity() {
         val hasData = importedData?.isFile == true && (importedData?.length() ?: 0L) > 0L
         val allowed = Settings.canDrawOverlays(this)
         status.text = "Data.rsdk: ${if (hasData) "imported" else "not imported"}\nOverlay permission: ${if (allowed) "allowed" else "needed"}\n\nAndroid overlay prototype — game engine integration is not connected yet."
-        startButton.isEnabled = hasData && allowed
+        val running = SonicOverlayService.sessionActive
+        startButton.text = if (running) "GAME OVER" else "START"
+        startButton.isEnabled = running || (hasData && allowed)
     }
 
     private fun startSonicOverlay() {
@@ -106,6 +114,8 @@ class MainActivity : Activity() {
         }
         val service = Intent(this, SonicOverlayService::class.java)
         startForegroundService(service)
+        startButton.text = "GAME OVER"
+        startButton.isEnabled = true
         Toast.makeText(this, "Overlay session started", Toast.LENGTH_SHORT).show()
     }
 
