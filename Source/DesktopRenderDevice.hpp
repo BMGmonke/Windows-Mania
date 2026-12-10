@@ -1,3 +1,6 @@
+#if defined(DESKTOP_ANDROID)
+#include "Android/DesktopAndroidPlatform.h"
+#endif
 class RenderDevice : public RenderDeviceBase {
 public:
     struct Display { int width,height,refresh_rate; };
