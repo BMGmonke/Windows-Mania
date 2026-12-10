@@ -1897,12 +1897,20 @@ static void init(void)
         instaShield=GetPrivateProfileIntA("Desktop","InstaShield",0,settingsFile);
         peelout=GetPrivateProfileIntA("Desktop","Peelout",0,settingsFile);
     }
+#if defined(DESKTOP_ANDROID)
+    originX=originY=testDisplayOffsetX=0;
+    WMAndroid_GetSurfaceSize(&physicalW,&physicalH);
+    if(physicalW<=0||physicalH<=0){physicalW=1280;physicalH=720;}
+    mainMonitor=(RECT){0,0,physicalW,physicalH};
+#else
     SetProcessDPIAware();
     originX=GetSystemMetrics(SM_XVIRTUALSCREEN);originY=GetSystemMetrics(SM_YVIRTUALSCREEN);
     physicalW=GetSystemMetrics(SM_CXVIRTUALSCREEN);physicalH=GetSystemMetrics(SM_CYVIRTUALSCREEN);testDisplayOffsetX=testMode&&testNativePresentation?physicalW+2048:0;
+    MONITORINFO mainInfo={sizeof(mainInfo)};POINT mainPoint={0,0};GetMonitorInfo(MonitorFromPoint(mainPoint,MONITOR_DEFAULTTOPRIMARY),&mainInfo);mainMonitor=mainInfo.rcMonitor;
+#endif
+    if(physicalW<=0)physicalW=1280;if(physicalH<=0)physicalH=720;
     worldW=(int)(CLAMP((double)physicalW*240/physicalH,320,1280)*2.5+0.5);
     scaleX=(double)physicalW/worldW;scaleY=(double)physicalH/worldH;
-    MONITORINFO mainInfo={sizeof(mainInfo)};POINT mainPoint={0,0};GetMonitorInfo(MonitorFromPoint(mainPoint,MONITOR_DEFAULTTOPRIMARY),&mainInfo);mainMonitor=mainInfo.rcMonitor;
     xSamples=malloc(physicalW*sizeof(int));xSampleEnds=malloc(physicalW*sizeof(int));for(int x=0;x<physicalW;x++)xSamples[x]=CLAMP((int)(x/scaleX),0,worldW-1);for(int x=physicalW-1;x>=0;x--)xSampleEnds[x]=x+1<physicalW&&xSamples[x]==xSamples[x+1]?xSampleEnds[x+1]:x+1;
     for(unsigned c=0;c<65536;c++){unsigned r=(c>>11)&31,g=(c>>5)&63,b=c&31;colors565[c]=c==0xF81F?0:0xFF000000|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
     RSDK.SetScreenSize(0,worldW,worldH);
@@ -2019,7 +2027,11 @@ void Desktop_Tick(void)
     stabilityCheck("tick begin");
     frames++;if(buddyPhaseAlpha<buddyPhaseTarget)buddyPhaseAlpha=MIN(buddyPhaseTarget,buddyPhaseAlpha+6);else if(buddyPhaseAlpha>buddyPhaseTarget)buddyPhaseAlpha=MAX(buddyPhaseTarget,buddyPhaseAlpha-6);musicFadeTick();if(lifecycleMode!=3){backgroundTrackMovement();backgroundRotate();}if(!lifecycleMode)rotateMusic();pollBuddyController();stabilityCheck("controller poll");lifecycleTick();if(terrainDragging&&!testMode){POINT mouse;GetCursorPos(&mouse);editorDragMove(wx(mouse.x),wy(mouse.y));}
     if(!lifecycleMode)elapsedTicks++;
+#if defined(DESKTOP_ANDROID)
+    int focused=1;
+#else
     int focused=testMode?testControlFocus:presentationWindow(GetForegroundWindow());
+#endif
     static int previousFocus=-1;if(focused!=previousFocus){char note[80];snprintf(note,sizeof(note),"FOCUS active=%d simulationRunning=1",focused);logLine(note);previousFocus=focused;}
     int allow=!lifecycleMode&&controls&&!menuOpen&&(!focusOnClick || focused);selectionRepeatActive=0;
     RSDKControllerState *c=&ControllerInfo[CONT_P1];memset(c,0,sizeof(*c));
