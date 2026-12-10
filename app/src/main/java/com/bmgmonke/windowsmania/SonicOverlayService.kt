@@ -24,6 +24,7 @@ class SonicOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        sessionActive = true
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
         if (Settings.canDrawOverlays(this)) showOverlay() else stopSelf()
@@ -129,6 +130,7 @@ class SonicOverlayService : Service() {
     }
 
     private fun stopSession() {
+        sessionActive = false
         overlay?.let { runCatching { windowManager.removeView(it) } }
         overlay = null
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -153,6 +155,7 @@ class SonicOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        sessionActive = false
         overlay?.let { runCatching { windowManager.removeView(it) } }
         overlay = null
         super.onDestroy()
