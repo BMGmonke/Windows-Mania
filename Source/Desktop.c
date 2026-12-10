@@ -468,8 +468,8 @@ static Surface surfaces[256];static int surfaceCount;static struct{HWND window;i
 static void androidCollectSurfaces(void)
 {
     surfaceCount=0;
-    uint32_t count=WMAndroid_GetPlatformCount();
-    for(uint32_t id=0;id<128 && surfaceCount<256 && id<count;id++){
+    (void)WMAndroid_GetPlatformCount();
+    for(uint32_t id=0;id<128 && surfaceCount<256;id++){
         WMAndroidRect rect;
         if(!WMAndroid_GetPlatformRect(id,&rect))continue;
         Surface *surface=&surfaces[surfaceCount++];
