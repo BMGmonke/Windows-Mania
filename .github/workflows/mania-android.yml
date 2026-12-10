@@ -55,11 +55,13 @@ jobs:
 
       - name: Link Mania into the RSDK Android project
         run: |
-          rsync -a --delete --exclude=.git Sonic-Mania-Decompilation/ RSDKv5-Android/dependencies/RSDKv5/
+          mkdir -p Sonic-Mania-Decompilation/dependencies/RSDKv5
+          rsync -a --delete --exclude=.git RSDKv5-Android/ Sonic-Mania-Decompilation/dependencies/RSDKv5/
           rm -rf "$PWD/RSDKv5-Android/android/app/jni/Game" "$PWD/RSDKv5-Android/android/app/jni/MTC"
           ln -s "$PWD/Sonic-Mania-Decompilation" "$PWD/RSDKv5-Android/android/app/jni/Game"
           ln -s "$PWD/RSDKv5-Example-Mods/ManiaTouchControls" "$PWD/RSDKv5-Android/android/app/jni/MTC"
           ln -s "$PWD/RSDKv5-GameAPI" "$PWD/RSDKv5-Example-Mods/ManiaTouchControls/GameAPI"
+          test -f Sonic-Mania-Decompilation/dependencies/RSDKv5/CMakeLists.txt
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
