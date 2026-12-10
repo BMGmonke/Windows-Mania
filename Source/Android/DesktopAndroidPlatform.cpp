@@ -39,7 +39,7 @@ void WMAndroid_SetFramePresenter(WMAndroidFramePresenter presenter, void *user_d
     frame_presenter_user_data = user_data;
 }
 
-int32_t WMAndroid_PresentFrame(const uint16_t *pixels, int32_t width, int32_t height, int32_t pitch_pixels)
+int32_t WMAndroid_PresentFrame(const uint32_t *pixels, int32_t width, int32_t height, int32_t pitch_pixels)
 {
     if (!pixels || width <= 0 || height <= 0 || pitch_pixels < width || !frame_presenter)
         return 0;
