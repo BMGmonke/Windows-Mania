@@ -1,0 +1,48 @@
+/*
+ * Windows Mania - Android platform boundary
+ *
+ * Android replacement contract for the Win32 desktop shell. Gameplay and
+ * entity physics stay in SonicMania/Desktop.c; Android supplies virtual
+ * desktop platform rectangles and forwards touch/controller input.
+ * This header deliberately has no Windows or SDL dependencies.
+ */
+#ifndef WINDOWS_MANIA_ANDROID_PLATFORM_H
+#define WINDOWS_MANIA_ANDROID_PLATFORM_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct WMAndroidRect {
+    int32_t left, top, right, bottom;
+} WMAndroidRect;
+
+typedef enum WMAndroidInput {
+    WM_ANDROID_INPUT_LEFT   = 1u << 0,
+    WM_ANDROID_INPUT_RIGHT  = 1u << 1,
+    WM_ANDROID_INPUT_UP     = 1u << 2,
+    WM_ANDROID_INPUT_DOWN   = 1u << 3,
+    WM_ANDROID_INPUT_JUMP   = 1u << 4,
+    WM_ANDROID_INPUT_ACTION = 1u << 5,
+    WM_ANDROID_INPUT_PAUSE  = 1u << 6
+} WMAndroidInput;
+
+/* Surface dimensions are physical pixels, not density-independent units. */
+void WMAndroid_SurfaceCreated(int32_t width, int32_t height);
+void WMAndroid_SurfaceResized(int32_t width, int32_t height);
+void WMAndroid_SurfaceDestroyed(void);
+
+/* A bitmask preserves simultaneous direction + jump touch input. */
+void WMAndroid_SetInputMask(uint32_t mask);
+uint32_t WMAndroid_GetInputMask(void);
+
+/* Virtual desktop geometry; collision and movement remain game-side. */
+int32_t WMAndroid_SetPlatformRect(uint32_t platform_id, WMAndroidRect rect);
+int32_t WMAndroid_RemovePlatform(uint32_t platform_id);
+uint32_t WMAndroid_GetPlatformCount(void);
+int32_t WMAndroid_GetPlatformRect(uint32_t platform_id, WMAndroidRect *out_rect);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
