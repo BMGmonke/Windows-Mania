@@ -17,6 +17,8 @@ typedef struct WMAndroidRect {
     int32_t left, top, right, bottom;
 } WMAndroidRect;
 
+typedef int32_t (*WMAndroidFramePresenter)(const uint16_t *pixels, int32_t width, int32_t height, int32_t pitch_pixels, void *user_data);
+
 typedef enum WMAndroidInput {
     WM_ANDROID_INPUT_LEFT   = 1u << 0,
     WM_ANDROID_INPUT_RIGHT  = 1u << 1,
@@ -32,6 +34,8 @@ void WMAndroid_SurfaceCreated(int32_t width, int32_t height);
 void WMAndroid_SurfaceResized(int32_t width, int32_t height);
 void WMAndroid_SurfaceDestroyed(void);
 void WMAndroid_GetSurfaceSize(int32_t *width, int32_t *height);
+void WMAndroid_SetFramePresenter(WMAndroidFramePresenter presenter, void *user_data);
+int32_t WMAndroid_PresentFrame(const uint16_t *pixels, int32_t width, int32_t height, int32_t pitch_pixels);
 void WMAndroid_SetPointerPosition(int32_t x, int32_t y, int32_t pressed);
 int32_t WMAndroid_GetPointerPosition(int32_t *x, int32_t *y, int32_t *pressed);
 
