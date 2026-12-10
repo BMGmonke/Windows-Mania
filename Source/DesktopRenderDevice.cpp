@@ -1,7 +1,17 @@
 extern "C" void Desktop_BackgroundPresent();
 extern "C" void Desktop_SetSoundEnabled(int);
 extern "C" void Desktop_NativeBossPresent();
+#if defined(DESKTOP_ANDROID)
+#include "Android/DesktopAndroidPlatform.h"
+void RenderDevice::CopyFrameBuffer()
+{
+    if (ScreenInfo && ScreenInfo->frameBuffer)
+        WMAndroid_PresentFrame((const uint16_t *)ScreenInfo->frameBuffer,
+            ScreenInfo->size.x, ScreenInfo->size.y, ScreenInfo->pitch);
+}
+#else
 void RenderDevice::CopyFrameBuffer(){Desktop_NativeBossPresent();Desktop_BackgroundPresent();}
+#endif
 static LARGE_INTEGER desktopFrequency;
 static double desktopNextFrame, desktopFrameTicks;
 static bool desktopTimerPeriod;
