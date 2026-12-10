@@ -57,7 +57,8 @@ class MainActivity : Activity() {
             setOnClickListener {
                 if (SonicOverlayService.sessionActive) {
                     stopService(Intent(this@MainActivity, SonicOverlayService::class.java))
-                    refreshStatus()
+                    startButton.text = "START"
+                    startButton.isEnabled = importedData?.isFile == true && Settings.canDrawOverlays(this@MainActivity)
                 } else {
                     startSonicOverlay()
                 }
