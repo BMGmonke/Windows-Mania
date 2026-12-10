@@ -1848,11 +1848,16 @@ static void presentFrame(void)
             spriteBounds.left=MIN(spriteBounds.left,x-48);spriteBounds.right=MAX(spriteBounds.right,x+48);
             spriteBounds.top=MIN(spriteBounds.top,y-48);spriteBounds.bottom=MAX(spriteBounds.bottom,y+48);}
     }}
+#if defined(DESKTOP_ANDROID)
+    int left=0,top=0,cropW=physicalW,cropH=physicalH;
+    int tiled=0;
+#else
     int left=CLAMP((int)floor(spriteBounds.left*scaleX),0,physicalW-1);
     int top=CLAMP((int)floor(spriteBounds.top*scaleY),0,physicalH-1);
     int cropW=MAX(1,CLAMP((int)ceil(spriteBounds.right*scaleX),left+1,physicalW)-left);
     int cropH=MAX(1,CLAMP((int)ceil(spriteBounds.bottom*scaleY),top+1,physicalH)-top);
     int tiled=(!testMode||testNativePresentation)&&(physicalW+511)/512*((physicalH+511)/512)<=128;
+#endif
     if(tiled)presentSpriteTiles();
     if(!tiled||(testMode&&testStage==0)){
     int lastY=-1;
@@ -1869,10 +1874,14 @@ static void presentFrame(void)
     }
     }
     POINT pt={originX+testDisplayOffsetX+left,originY+top},src={0,0};SIZE size={cropW,cropH};BLENDFUNCTION blend={AC_SRC_OVER,0,(BYTE)sceneOpacity,AC_SRC_ALPHA};
+#if defined(DESKTOP_ANDROID)
+    WMAndroid_PresentFrame((const uint32_t *)pixels,physicalW,physicalH,physicalW);
+#else
     if(tiled){}
     else if(testMode&&!testNativePresentation) { /* Framebuffer capture below verifies rendering without a desktop. */ }
     else if(UpdateLayeredWindow(overlay,NULL,&pt,&size,memoryDC,&src,0,&blend,ULW_ALPHA))presented++;
     else if(presented==0){char text[100];snprintf(text,sizeof(text),"UpdateLayeredWindow error=%lu",GetLastError());logLine(text);}
+#endif
     woodrowRecordFrame();
     if(!lifecycleMode||lifecycleMode==2)presentHUD();
     updatePresentationOrder();
@@ -1940,10 +1949,16 @@ static void init(void)
     compositePixels=calloc((size_t)ScreenInfo->pitch*worldH,4);composite565=calloc((size_t)ScreenInfo->pitch*worldH,2);
     QueryPerformanceFrequency(&perfFrequency);QueryPerformanceCounter(&perfStart);
     presentationFPS=RSDK.GetVideoSetting(VIDEOSETTING_REFRESHRATE)==30?30:60;
+    #if defined(DESKTOP_ANDROID)
+    pixels=calloc((size_t)physicalW*physicalH,4);
+    if(!pixels){logLine("FAILED Android framebuffer allocation");quitNow();return;}
+    goto prepareGame;
+#else
     if(testMode&&!testNativePresentation){
         pixels=calloc((size_t)physicalW*physicalH,4);
         goto prepareGame;
     }
+#endif
     WNDCLASSA wc={0};wc.lpfnWndProc=wndproc;wc.hInstance=GetModuleHandle(NULL);wc.lpszClassName="DesktopManiaOverlay";
     wc.hIcon=LoadIconA(GetModuleHandle(NULL),MAKEINTRESOURCEA(101));wc.hCursor=LoadCursor(NULL,IDC_HAND);RegisterClassA(&wc);
     overlay=CreateWindowExA(WS_EX_LAYERED|WS_EX_TOPMOST|WS_EX_TOOLWINDOW|(focusOnClick?0:WS_EX_NOACTIVATE),wc.lpszClassName,"Sonic Windows Mania",WS_POPUP,
