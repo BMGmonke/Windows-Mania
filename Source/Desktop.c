@@ -461,6 +461,28 @@ static void logLine(const char *text) { if (trace) { fprintf(trace,"%s\n",text);
 static int ballForm(EntityPlayer*p){return p->animator.animationID==ANI_JUMP||p->animator.animationID==ANI_SPINDASH||p->animator.animationID==ANI_DROPDASH||p->state==Player_State_Roll;}
 typedef struct { HWND h; RECT r; int l,t,rgt,b,taskbar; } Surface;
 static Surface surfaces[256];static int surfaceCount;static struct{HWND window;int active,side;}windowRides[2];
+
+#if defined(DESKTOP_ANDROID)
+/* Feed Android-created virtual windows through the original Mania collision
+ * surface list. Rectangles arrive in physical surface pixels. */
+static void androidCollectSurfaces(void)
+{
+    surfaceCount=0;
+    uint32_t count=WMAndroid_GetPlatformCount();
+    for(uint32_t id=0;id<128 && surfaceCount<256 && id<count;id++){
+        WMAndroidRect rect;
+        if(!WMAndroid_GetPlatformRect(id,&rect))continue;
+        Surface *surface=&surfaces[surfaceCount++];
+        memset(surface,0,sizeof(*surface));
+        surface->h=NULL;
+        surface->r=(RECT){rect.left,rect.top,rect.right,rect.bottom};
+        surface->l=CLAMP((int)((rect.left-originX)/scaleX),0,worldW);
+        surface->rgt=CLAMP((int)((rect.right-originX)/scaleX),0,worldW);
+        surface->t=CLAMP((int)((rect.top-originY)/scaleY),0,worldH);
+        surface->b=CLAMP((int)((rect.bottom-originY)/scaleY),0,worldH);
+    }
+}
+#endif
 static int bossAllowsAutoSuper(void);static int bossOpponentIgnores(Entity*);static void bossPlayerDied(void);static int bossOpponentLethal(EntityPlayer*);static int bossOpponentTick(EntityPlayer*);static void bossOpponentDefeated(void);
 static int coopDeath(EntityPlayer*),coopPlayerBefore(EntityPlayer*);
 static void beginDeath(void);
@@ -2142,7 +2164,11 @@ void Desktop_Tick(void)
     if(lifecycleMode){
         memset(c,0,sizeof(*c));
         if(lifecycleMode==2){
+            #if defined(DESKTOP_ANDROID)
+            if(windowCollision)androidCollectSurfaces();else surfaceCount=0;
+#else
             surfaceCount=0;if(windowCollision)EnumWindows(enumWindows,0);
+#endif
             if(editorWorld)editorWorld(worldW,wrapScreen);
             desktopObjectFeatures();randomGroundSpawnsTick();bossTick();rivalTick();opponentRespawnTick();
             player()->active=ACTIVE_NEVER;player()->visible=false;player()->interaction=false;
@@ -2150,7 +2176,11 @@ void Desktop_Tick(void)
         return;
     }
     memset(&AnalogStickInfoL[CONT_P1],0,sizeof(RSDKAnalogState));
+    #if defined(DESKTOP_ANDROID)
+    if(windowCollision)androidCollectSurfaces();else surfaceCount=0;
+#else
     surfaceCount=0;if(windowCollision){EnumWindows(enumWindows,0);if(!testMode)desktopSelectionSurface();}
+#endif
     if(testMode && testSurfaceEnabled){Surface*s=&surfaces[surfaceCount++];memset(s,0,sizeof(*s));s->l=testSurface.left;s->rgt=testSurface.right;s->t=testSurface.top;s->b=testSurface.bottom;s->taskbar=testTaskbar;}
     if(editorWorld)editorWorld(worldW,wrapScreen);
     desktopObjectFeatures();randomGroundSpawnsTick();
