@@ -11,6 +11,8 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -32,7 +34,7 @@ class SonicOverlayService : Service() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(18, 14, 18, 14)
+            setPadding(14, 12, 14, 12)
             setBackgroundColor(Color.rgb(22, 35, 64))
         }
         val heading = TextView(this).apply {
@@ -42,18 +44,42 @@ class SonicOverlayService : Service() {
             gravity = Gravity.CENTER
         }
         val note = TextView(this).apply {
-            text = "Engine connection pending"
+            text = "Waiting for Android game engine"
             textSize = 12f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 8)
+            setPadding(0, 6, 0, 10)
         }
+
+        // Touch controls are exposed as package-scoped key events for the future
+        // native engine bridge. They are deliberately labelled as unconnected.
+        val dpad = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        val left = controlButton("◀", GAMEPAD_LEFT)
+        val up = controlButton("▲", GAMEPAD_UP)
+        val down = controlButton("▼", GAMEPAD_DOWN)
+        val right = controlButton("▶", GAMEPAD_RIGHT)
+        val vertical = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        vertical.addView(up)
+        vertical.addView(down)
+        dpad.addView(left)
+        dpad.addView(vertical)
+        dpad.addView(right)
+
+        val actionRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        actionRow.addView(controlButton("B", GAMEPAD_B))
+        actionRow.addView(controlButton("A  JUMP", GAMEPAD_A))
+        
         val gameOver = Button(this).apply {
             text = "GAME OVER"
             setOnClickListener { stopSession() }
         }
         panel.addView(heading)
         panel.addView(note)
+        panel.addView(dpad)
+        panel.addView(actionRow)
         panel.addView(gameOver)
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
@@ -67,10 +93,39 @@ class SonicOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = 120
+            y = 100
         }
         windowManager.addView(panel, params)
         overlay = panel
+    }
+
+    private fun controlButton(label: String, key: String): Button {
+        return Button(this).apply {
+            text = label
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        sendGamepadEvent(key, true)
+                        view.isPressed = true
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        sendGamepadEvent(key, false)
+                        view.isPressed = false
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+    }
+
+    private fun sendGamepadEvent(key: String, pressed: Boolean) {
+        sendBroadcast(Intent(ACTION_GAMEPAD_INPUT).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_KEY, key)
+            putExtra(EXTRA_PRESSED, pressed)
+        })
     }
 
     private fun stopSession() {
@@ -106,6 +161,15 @@ class SonicOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        const val ACTION_GAMEPAD_INPUT = "com.bmgmonke.windowsmania.GAMEPAD_INPUT"
+        const val EXTRA_KEY = "key"
+        const val EXTRA_PRESSED = "pressed"
+        const val GAMEPAD_LEFT = "left"
+        const val GAMEPAD_RIGHT = "right"
+        const val GAMEPAD_UP = "up"
+        const val GAMEPAD_DOWN = "down"
+        const val GAMEPAD_A = "a"
+        const val GAMEPAD_B = "b"
         private const val CHANNEL_ID = "sonic_overlay"
         private const val NOTIFICATION_ID = 7
     }
