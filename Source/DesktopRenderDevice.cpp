@@ -10,7 +10,11 @@ void RenderDevice::CopyFrameBuffer()
             ScreenInfo->size.x, ScreenInfo->size.y, ScreenInfo->pitch);
 }
 #else
+#if defined(DESKTOP_ANDROID)
+void RenderDevice::CopyFrameBuffer() {}
+#else
 void RenderDevice::CopyFrameBuffer(){Desktop_NativeBossPresent();Desktop_BackgroundPresent();}
+#endif
 #endif
 static LARGE_INTEGER desktopFrequency;
 static double desktopNextFrame, desktopFrameTicks;
