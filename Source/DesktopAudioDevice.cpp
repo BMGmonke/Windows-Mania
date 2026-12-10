@@ -1,3 +1,37 @@
+#if defined(DESKTOP_ANDROID)
+#include <cstring>
+namespace RSDK {
+void AudioDevice::Lock() {}
+void AudioDevice::Unlock() {}
+bool32 AudioDevice::Init()
+{
+    Lock();
+    InitAudioChannels();
+    audioState = 1;
+    Unlock();
+    return true;
+}
+void AudioDevice::FrameInit()
+{
+    static float silentSamples[1470];
+    memset(silentSamples, 0, sizeof(silentSamples));
+    Lock();
+    ProcessAudioMixing(silentSamples, 1470);
+    Unlock();
+}
+void AudioDevice::Release()
+{
+    AudioDeviceBase::Release();
+}
+}
+extern "C" __declspec(dllexport) void Desktop_SetEffectsEnabled(int) {}
+extern "C" __declspec(dllexport) void Desktop_SetSoundEnabled(int) {}
+extern "C" __declspec(dllexport) float Desktop_AudioPeak() { return 0.0f; }
+extern "C" __declspec(dllexport) void Desktop_AudioStats(int *out)
+{
+    if (out) out[0] = out[1] = out[2] = 0;
+}
+#else
 static HWAVEOUT desktopAudio;
 static volatile LONG desktopEffectsEnabled=1,desktopSoundEnabled=1,desktopPeakBits;
 static INIT_ONCE desktopAudioOnce=INIT_ONCE_STATIC_INIT;static CRITICAL_SECTION desktopAudioMutex;
@@ -21,3 +55,5 @@ bool32 AudioDevice::Init(){Lock();InitAudioChannels();WAVEFORMATEX f={};f.wForma
 void AudioDevice::FrameInit(){if(desktopAudioThread)return;if(desktopAudio){for(int i=0;i<6;i++)if(desktopHeaders[i].dwFlags&WHDR_DONE){Lock();ProcessAudioMixing(desktopSamples[i],2048);Unlock();desktopApplyMute(desktopSamples[i],2048);waveOutWrite(desktopAudio,&desktopHeaders[i],sizeof(WAVEHDR));}return;}if(!desktopAudio){static float silent[1470];Lock();ProcessAudioMixing(silent,1470);Unlock();desktopApplyMute(silent,1470);}}
 void AudioDevice::Release(){if(desktopAudioThread){SetEvent(desktopAudioStop);WaitForSingleObject(desktopAudioThread,INFINITE);CloseHandle(desktopAudioThread);desktopAudioThread=NULL;}Lock();if(desktopAudio){waveOutReset(desktopAudio);for(int i=0;i<6;i++)waveOutUnprepareHeader(desktopAudio,&desktopHeaders[i],sizeof(WAVEHDR));waveOutClose(desktopAudio);desktopAudio=NULL;}AudioDeviceBase::Release();Unlock();if(desktopAudioEvent)CloseHandle(desktopAudioEvent);if(desktopAudioStop)CloseHandle(desktopAudioStop);}
 extern "C" __declspec(dllexport) void Desktop_AudioStats(int*out){out[0]=InterlockedCompareExchange(&desktopAudioWrites,0,0);out[1]=InterlockedCompareExchange(&desktopAudioUnderruns,0,0);out[2]=InterlockedCompareExchange(&desktopAudioThreadID,0,0);}
+
+#endif
