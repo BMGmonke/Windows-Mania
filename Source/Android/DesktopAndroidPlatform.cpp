@@ -12,6 +12,7 @@ static WMAndroidPlatformSlot platforms[WM_ANDROID_MAX_PLATFORMS];
 static uint32_t input_mask;
 static int32_t surface_width;
 static int32_t surface_height;
+static int32_t pointer_x, pointer_y, pointer_pressed;
 
 void WMAndroid_SurfaceCreated(int32_t width, int32_t height)
 {
@@ -24,11 +25,34 @@ void WMAndroid_SurfaceResized(int32_t width, int32_t height)
     WMAndroid_SurfaceCreated(width, height);
 }
 
+void WMAndroid_GetSurfaceSize(int32_t *width, int32_t *height)
+{
+    if (width) *width = surface_width;
+    if (height) *height = surface_height;
+}
+
+void WMAndroid_SetPointerPosition(int32_t x, int32_t y, int32_t pressed)
+{
+    pointer_x = x;
+    pointer_y = y;
+    pointer_pressed = pressed != 0;
+}
+
+int32_t WMAndroid_GetPointerPosition(int32_t *x, int32_t *y, int32_t *pressed)
+{
+    if (!surface_width || !surface_height) return 0;
+    if (x) *x = pointer_x;
+    if (y) *y = pointer_y;
+    if (pressed) *pressed = pointer_pressed;
+    return 1;
+}
+
 void WMAndroid_SurfaceDestroyed(void)
 {
     surface_width = 0;
     surface_height = 0;
     input_mask = 0;
+    pointer_pressed = 0;
 }
 
 void WMAndroid_SetInputMask(uint32_t mask)
