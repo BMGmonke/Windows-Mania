@@ -7,7 +7,7 @@
 static std::mutex nativeWindowMutex;
 static ANativeWindow *nativeWindow;
 
-static int32_t presentRgb565(const uint16_t *pixels, int32_t width, int32_t height,
+static int32_t presentRgb565(const uint32_t *pixels, int32_t width, int32_t height,
                              int32_t pitchPixels, void *userData)
 {
     ANativeWindow *window = static_cast<ANativeWindow *>(userData);
@@ -18,22 +18,27 @@ static int32_t presentRgb565(const uint16_t *pixels, int32_t width, int32_t heig
     if (window != nativeWindow)
         return 0;
 
-    if (ANativeWindow_setBuffersGeometry(window, width, height, WINDOW_FORMAT_RGB_565) != 0)
+    if (ANativeWindow_setBuffersGeometry(window, width, height, WINDOW_FORMAT_RGBA_8888) != 0)
         return 0;
 
     ANativeWindow_Buffer buffer = {};
     if (ANativeWindow_lock(window, &buffer, nullptr) != 0)
         return 0;
 
-    if (buffer.format == WINDOW_FORMAT_RGB_565) {
-        uint16_t *destination = static_cast<uint16_t *>(buffer.bits);
+    if (buffer.format == WINDOW_FORMAT_RGBA_8888) {
+        uint32_t *destination = static_cast<uint32_t *>(buffer.bits);
         for (int32_t y = 0; y < buffer.height; ++y) {
             const int32_t sourceY = std::min<int32_t>(height - 1, static_cast<int32_t>((int64_t)y * height / buffer.height));
-            uint16_t *destinationRow = destination + (size_t)y * buffer.stride;
-            const uint16_t *sourceRow = pixels + (size_t)sourceY * pitchPixels;
+            uint32_t *destinationRow = destination + (size_t)y * buffer.stride;
+            const uint32_t *sourceRow = pixels + (size_t)sourceY * pitchPixels;
             for (int32_t x = 0; x < buffer.width; ++x) {
                 const int32_t sourceX = std::min<int32_t>(width - 1, static_cast<int32_t>((int64_t)x * width / buffer.width));
-                destinationRow[x] = sourceRow[sourceX];
+                const uint32_t argb = sourceRow[sourceX];
+                const uint32_t alpha = argb >> 24;
+                const uint32_t red = ((argb >> 16) & 255) * alpha / 255;
+                const uint32_t green = ((argb >> 8) & 255) * alpha / 255;
+                const uint32_t blue = (argb & 255) * alpha / 255;
+                destinationRow[x] = 0xFF000000u | (blue << 16) | (green << 8) | red;
             }
         }
     } else {
