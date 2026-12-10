@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -75,9 +74,9 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         try {
             contentResolver.openInputStream(uri).use { input ->
-                requireNotNull(input) { "Could not open the selected file" }
+                val stream = requireNotNull(input) { "Could not open the selected file" }
                 val target = File(filesDir, "Data.rsdk")
-                target.outputStream().use { output -> input.copyTo(output) }
+                target.outputStream().use { output -> stream.copyTo(output) }
                 require(target.length() > 0L) { "The selected file is empty" }
                 importedData = target
                 refreshStatus()
