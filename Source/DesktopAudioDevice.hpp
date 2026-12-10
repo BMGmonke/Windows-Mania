@@ -1,4 +1,6 @@
+#if !defined(DESKTOP_ANDROID)
 #include <mmsystem.h>
+#endif
 #define LockAudioDevice() RSDK::AudioDevice::Lock()
 #define UnlockAudioDevice() RSDK::AudioDevice::Unlock()
 namespace RSDK {
