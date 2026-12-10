@@ -1832,7 +1832,9 @@ static void presentFrame(void)
     
     if(!ready)return;
     if(presentationFPS==30 && (frames&1))return;
+#if !defined(DESKTOP_ANDROID)
     LARGE_INTEGER begin,end;QueryPerformanceCounter(&begin);
+#endif
     nativeBossDraw();
     drawDebugCaption();
     lifecycleDraw();
@@ -1883,14 +1885,17 @@ static void presentFrame(void)
     else if(presented==0){char text[100];snprintf(text,sizeof(text),"UpdateLayeredWindow error=%lu",GetLastError());logLine(text);}
 #endif
     woodrowRecordFrame();
+#if !defined(DESKTOP_ANDROID)
     if(!lifecycleMode||lifecycleMode==2)presentHUD();
     updatePresentationOrder();
+#endif
     if(testMode && frames>30 && testStage==0){
         BITMAPFILEHEADER fh={0};BITMAPINFOHEADER bh={0};
         fh.bfType=0x4D42;fh.bfOffBits=sizeof(fh)+sizeof(bh);fh.bfSize=fh.bfOffBits+cropW*cropH*4;
         bh.biSize=sizeof(bh);bh.biWidth=cropW;bh.biHeight=-cropH;bh.biPlanes=1;bh.biBitCount=32;
         FILE*f=fopen("test-overlay.bmp","wb");if(f){fwrite(&fh,sizeof(fh),1,f);fwrite(&bh,sizeof(bh),1,f);for(int y=0;y<cropH;y++)fwrite(&pixels[y*physicalW],cropW*4,1,f);fclose(f);}testStage=1;
     }
+#if !defined(DESKTOP_ANDROID)
     QueryPerformanceCounter(&end);
     double elapsed=(end.QuadPart-begin.QuadPart)*1000.0/perfFrequency.QuadPart;
     presentTotalMs+=elapsed;presentMaxMs=MAX(presentMaxMs,elapsed);
@@ -1899,6 +1904,7 @@ static void presentFrame(void)
         snprintf(text,sizeof(text),"PERF fps=%.2f presentAvgMs=%.3f presentMaxMs=%.3f crop=%dx%d scale=%.4f,%.4f",perfFrames/seconds,presentTotalMs/perfFrames,presentMaxMs,cropW,cropH,scaleX,scaleY);logLine(text);
         perfFrames=0;perfStart=end;presentTotalMs=presentMaxMs=0;
     }
+#endif
 }
 #include "DesktopPerformance91.inc"
 static void init(void)
